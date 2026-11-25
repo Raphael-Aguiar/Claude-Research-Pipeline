@@ -16,11 +16,11 @@ from .models import Modality, ResearchAxis, SearchConfig
 # (`python -m tools enviar <Projeto>`; `receber` traz de volta). Antes de 19/11/2026
 # era ~/PKM/Escrita, no vault do Obsidian.
 ESCRITA_DIR = Path(os.environ.get("ESCRITA_DIR", Path.home() / ".local/state/escrita-tooling/projetos"))
-# O texto em produção mora na Oficina (wiki do Memex, na VPS). Se ele passa a ser
+# O texto em produção mora na Oficina (wiki própria, ~/Wiki/Oficina na VPS). Se ele passa a ser
 # escrito na VPS ou numa cópia local depende da ferramenta de escrita, ainda não
 # decidida por Raphael; por ora os comandos leem e gravam o texto pelo caminho único
-# ~/bin/claude-sync/common/scripts/vault-vps.sh get/put "Wiki/Memex/Oficina/<Projeto>/<texto>.md".
-OFICINA_REMOTA = "Wiki/Memex/Oficina"
+# ~/bin/claude-sync/common/scripts/vault-vps.sh get/put "Wiki/Oficina/<Projeto>/<texto>.md".
+OFICINA_REMOTA = "Wiki/Oficina"
 TOOLS_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = TOOLS_DIR / "templates"
 
