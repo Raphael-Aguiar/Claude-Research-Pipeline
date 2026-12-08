@@ -202,3 +202,13 @@ def test_estrato_c_impede_o_veredito_consolidado(conn):
     assert v["veredito"] == "incerto"
     assert "Qualis 2021-2024 C" in v["veredito_motivo"]
 
+
+def test_duas_vias_juntas_dao_confianca_alta(conn):
+    _cat(conn, "8890-8890", "Health Policy", "Q2")
+    _scielo_sp(conn, "8890-8890")
+    _h5(conn, "8890-8890", 80)
+    v = avaliar(conn, ["8890-8890"])
+    assert v["veredito"] == "consolidado"
+    assert v["veredito_confianca"] == "alta"
+    assert v["veredito_pendencias"] == []
+

@@ -241,7 +241,11 @@ def avaliar(conn: sqlite3.Connection, issns: list[str]) -> dict:
             f"{melhor['categoria']} no {melhor['quartil'][1]}º quartil do Scimago "
             "(aproximação do percentil 50 ou mais na Scopus)."
         )
-        if melhor["quartil"] == "Q2":
+        if sp is not None and h5 is not None and h5 > H5_CORTE:
+            # as duas vias ao mesmo tempo: o 2º quartil deixa de ser dúvida
+            confianca = "alta"
+            motivo += f" Também na coleção SciELO Saúde Pública, com h5 de {h5}."
+        elif melhor["quartil"] == "Q2":
             pendencias.append(
                 "Confirmar o percentil do CiteScore na Scopus: o 2º quartil do "
                 "Scimago fica perto do corte."
