@@ -146,7 +146,10 @@ CREATE TABLE IF NOT EXISTS scopus_fontes (
   asjc TEXT,                        -- JSON: [[codigo, nome], ...]
   fonte TEXT NOT NULL,
   ingerido_em TEXT NOT NULL,
-  par TEXT                          -- o outro ISSN do mesmo periódico (impresso/eletrônico)
+  par TEXT,                         -- o outro ISSN do mesmo periódico (impresso/eletrônico)
+  idiomas TEXT,                     -- códigos de 3 letras da Scopus, ex.: "ENG; POR; SPA"
+  acesso_aberto TEXT,               -- ex.: "DOAJ/ROAD Open Access" (vazio = não é de acesso aberto)
+  editora TEXT
 );
 
 -- Coleções SciELO além da Saúde Pública (ex.: 'scl' = SciELO Brasil).
@@ -255,8 +258,10 @@ def init_db(conn: sqlite3.Connection) -> None:
     for col, tipo in _COLUNAS_NOVAS.items():
         if col not in existentes:
             conn.execute(f"ALTER TABLE periodicos ADD COLUMN {col} {tipo}")
-    if "par" not in {r["name"] for r in conn.execute("PRAGMA table_info(scopus_fontes)")}:
-        conn.execute("ALTER TABLE scopus_fontes ADD COLUMN par TEXT")
+    cols_scopus = {r["name"] for r in conn.execute("PRAGMA table_info(scopus_fontes)")}
+    for col in ("par", "idiomas", "acesso_aberto", "editora"):
+        if col not in cols_scopus:
+            conn.execute(f"ALTER TABLE scopus_fontes ADD COLUMN {col} TEXT")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_scimago_raw_titulo ON scimago_raw (titulo)")
     # Índice sobre coluna migrada — só depois do ALTER TABLE.
     conn.execute(

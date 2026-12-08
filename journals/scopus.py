@@ -67,6 +67,7 @@ def ingerir_fontes(conn: sqlite3.Connection, xlsx: Path) -> dict:
     c_ativo, c_cob = col("Active or Inactive"), col("Coverage")
     c_desc, c_tipo = col("Titles Discontinued"), col("Source Type")
     c_asjc = col("All Science Journal Classification")
+    c_lang, c_oa, c_pub = col("Article Language"), col("Open Access Status"), col("Publisher")
 
     registros = []
     fontes = 0
@@ -91,12 +92,16 @@ def ingerir_fontes(conn: sqlite3.Connection, xlsx: Path) -> dict:
                 str(row[c_cob] or "").strip() or None,
                 str(row[c_tipo] or "").strip() or None,
                 asjc, fonte, agora, outro,
+                str(row[c_lang] or "").strip() or None,
+                str(row[c_oa] or "").strip() or None,
+                str(row[c_pub] or "").strip() or None,
             ))
 
     conn.execute("DELETE FROM scopus_fontes")
     conn.executemany(
         "INSERT OR REPLACE INTO scopus_fontes (issn, titulo, ativo, descontinuado, "
-        "cobertura, tipo, asjc, fonte, ingerido_em, par) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        "cobertura, tipo, asjc, fonte, ingerido_em, par, idiomas, acesso_aberto, editora) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
         registros,
     )
     conn.commit()
