@@ -133,6 +133,59 @@ CREATE TABLE IF NOT EXISTS snapshots (
   PRIMARY KEY (issn_l, url)
 );
 
+-- Lista pública de fontes da Scopus (Scopus Source List, Elsevier): diz
+-- se o periódico está na base e quais são as categorias ASJC oficiais.
+-- Não traz CiteScore. 1 linha por ISSN (impresso e eletrônico).
+CREATE TABLE IF NOT EXISTS scopus_fontes (
+  issn TEXT PRIMARY KEY,
+  titulo TEXT,
+  ativo INTEGER NOT NULL,           -- 1 = "Active"
+  descontinuado INTEGER NOT NULL,   -- 1 = descontinuado pela Scopus
+  cobertura TEXT,
+  tipo TEXT,
+  asjc TEXT,                        -- JSON: [[codigo, nome], ...]
+  fonte TEXT NOT NULL,
+  ingerido_em TEXT NOT NULL
+);
+
+-- Coleções SciELO além da Saúde Pública (ex.: 'scl' = SciELO Brasil).
+-- O Documento Orientador de APCN da Área 22 (19/06/2026) fala em "base
+-- SciELO", sem restringir à coleção Saúde Pública.
+CREATE TABLE IF NOT EXISTS scielo_colecoes (
+  issn TEXT NOT NULL,
+  titulo TEXT,
+  colecao TEXT NOT NULL,
+  situacao TEXT,                    -- 'corrente' | 'encerrado' | NULL
+  fonte TEXT NOT NULL,
+  ingerido_em TEXT NOT NULL,
+  PRIMARY KEY (issn, colecao)
+);
+
+-- Índice h5 do Google Scholar Metrics, capturado das listas públicas.
+CREATE TABLE IF NOT EXISTS h5_google (
+  issn TEXT PRIMARY KEY,
+  titulo TEXT,
+  h5 INTEGER NOT NULL,
+  h5_mediana INTEGER,
+  lista TEXT,                       -- de onde veio (ex.: 'top 100 em português')
+  fonte TEXT NOT NULL,
+  capturado_em TEXT NOT NULL
+);
+
+-- Percentil OFICIAL (CiteScore/Scopus ou JIF/Web of Science) por categoria,
+-- registrado à mão a partir de página oficial. Quando existe, vence o
+-- quartil do Scimago, que é só uma aproximação.
+CREATE TABLE IF NOT EXISTS percentis_oficiais (
+  issn TEXT NOT NULL,
+  base TEXT NOT NULL,               -- 'scopus' | 'wos'
+  categoria TEXT NOT NULL,
+  percentil REAL NOT NULL,
+  ano INTEGER,
+  fonte TEXT NOT NULL,              -- URL + trecho
+  verificado_em TEXT NOT NULL,
+  PRIMARY KEY (issn, base, categoria)
+);
+
 CREATE INDEX IF NOT EXISTS idx_periodicos_estrato ON periodicos (qualis_estrato);
 CREATE INDEX IF NOT EXISTS idx_scimago_cat_issn ON scimago_categorias (issn);
 """
@@ -148,6 +201,18 @@ _COLUNAS_NOVAS = {
     "consolidado": "INTEGER",
     "consolidacao_fonte": "TEXT",
     "consolidacao_verificado_em": "TEXT",
+    # Regras de 2025-2028 relidas em 07/12/2026 (ver consolidacao.py)
+    "veredito": "TEXT",             # consolidado | incerto | nao_consolidado
+    "veredito_via": "TEXT",         # scopus_wos | scielo_sp | NULL
+    "veredito_confianca": "TEXT",   # alta | media | baixa
+    "veredito_motivo": "TEXT",      # frase para leitura humana
+    "veredito_pendencias": "TEXT",  # JSON: o que falta para sair de "incerto"
+    "scopus_status": "TEXT",        # ativa | inativa | descontinuada | fora | NULL
+    "scopus_asjc": "TEXT",          # JSON: [[codigo, nome], ...]
+    "scielo_colecoes": "TEXT",      # JSON: ["spa", "scl", ...]
+    "h5": "INTEGER",
+    "h5_fonte": "TEXT",
+    "regras_versao": "TEXT",
 }
 
 _ISSN_RE = re.compile(r"^[0-9]{4}-?[0-9]{3}[0-9Xx]$")
@@ -319,3 +384,72 @@ def em_scielo_sp(conn: sqlite3.Connection, issns: list[str]) -> sqlite3.Row | No
         if row:
             return row
     return None
+
+
+def scopus_para_issns(conn: sqlite3.Connection, issns: list[str]) -> sqlite3.Row | None:
+    """Linha de scopus_fontes para qualquer dos ISSNs (ativa tem prioridade)."""
+    achados = []
+    for issn in issns:
+        norm = normalizar_issn(issn)
+        if not norm:
+            continue
+        row = conn.execute(
+            "SELECT * FROM scopus_fontes WHERE issn = ?", (norm,)
+        ).fetchone()
+        if row:
+            achados.append(row)
+    if not achados:
+        return None
+    achados.sort(key=lambda r: (-(r["ativo"] or 0), r["descontinuado"] or 0))
+    return achados[0]
+
+
+def scopus_ingerida(conn: sqlite3.Connection) -> bool:
+    """True se a lista de fontes da Scopus já foi carregada."""
+    return conn.execute("SELECT 1 FROM scopus_fontes LIMIT 1").fetchone() is not None
+
+
+def colecoes_scielo_para_issns(conn: sqlite3.Connection, issns: list[str]) -> list[str]:
+    """Coleções SciELO em que o periódico aparece ('spa' = Saúde Pública)."""
+    colecoes: set[str] = set()
+    for issn in issns:
+        norm = normalizar_issn(issn)
+        if not norm:
+            continue
+        if conn.execute("SELECT 1 FROM scielo_sp WHERE issn = ?", (norm,)).fetchone():
+            colecoes.add("spa")
+        for r in conn.execute(
+            "SELECT colecao FROM scielo_colecoes WHERE issn = ?", (norm,)
+        ):
+            colecoes.add(r["colecao"])
+    return sorted(colecoes)
+
+
+def h5_para_issns(conn: sqlite3.Connection, issns: list[str]) -> sqlite3.Row | None:
+    """Maior h5 registrado para qualquer dos ISSNs."""
+    melhor = None
+    for issn in issns:
+        norm = normalizar_issn(issn)
+        if not norm:
+            continue
+        row = conn.execute("SELECT * FROM h5_google WHERE issn = ?", (norm,)).fetchone()
+        if row and (melhor is None or row["h5"] > melhor["h5"]):
+            melhor = row
+    return melhor
+
+
+def percentis_oficiais_para_issns(
+    conn: sqlite3.Connection, issns: list[str]
+) -> list[sqlite3.Row]:
+    """Percentis oficiais (CiteScore ou JIF) registrados para os ISSNs."""
+    linhas: list[sqlite3.Row] = []
+    for issn in issns:
+        norm = normalizar_issn(issn)
+        if not norm:
+            continue
+        linhas += conn.execute(
+            "SELECT * FROM percentis_oficiais WHERE issn = ? ORDER BY percentil DESC",
+            (norm,),
+        ).fetchall()
+    return linhas
+

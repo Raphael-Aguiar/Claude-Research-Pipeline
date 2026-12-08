@@ -143,16 +143,11 @@ def recomendar(
     print(f"\nFinalistas ({len(resultado['finalistas'])}) salvos em {destino}")
     print("  (consolidação Área 22 — critério vigente; Qualis é retrospectivo)")
     for f in resultado["finalistas"]:
-        if f.get("consolidado"):
-            via = "A/B" if f["porta_b_scielo_sp"] and f["porta_a_status"] == "consolidado" \
-                else ("B" if f["porta_b_scielo_sp"] else f["porta_a_quartil"])
-            consol = f"✅ {via}"
-        elif f["porta_a_status"] == "nao_por_scimago":
-            consol = "⚠️ Q3/Q4"
-        elif f["porta_a_status"] == "sem_categoria_saude":
-            consol = "❌ s/saúde"
-        else:
-            consol = "❓ s/dado"
+        consol = {
+            "consolidado": "✅ consolidada",
+            "incerto": "❓ incerta",
+            "nao_consolidado": "❌ não consol.",
+        }.get(f.get("veredito"), "· s/veredito")
         print(
             f"  {f['pre_score']:.3f}  {consol:<9} APC {f['apc_display']:<14} "
             f"{f['titulo'][:50]}"

@@ -2,18 +2,25 @@
 
 Subsistema para responder **"onde submeter"** um manuscrito/semente/tema.
 
-**Critério VIGENTE (ciclo CAPES 2025-2028, Área 22)**: o Qualis Periódicos
-foi descontinuado (a lista 2021-2024 é a última e retrospectiva). O que
-vale para artigos publicados de 2025 em diante é a **consolidação** do
-periódico — **Porta A** (categoria de saúde em Q1/Q2 no Scopus/WoS) ou
-**Porta B** (coleção SciELO Saúde Pública, h5 > percentil 60). A shortlist é
-ranqueada por consolidação × aderência × APC × OA × tempo × chance estimada.
-**Todo dado tem fonte + data; ausência é "não disponível", nunca chute.**
+**Critério VIGENTE (ciclo CAPES 2025-2028, Área 22)**, relido nos
+documentos oficiais em 07/12/2026: o Qualis Periódicos foi descontinuado e
+a CAPES não publica lista de revistas. Vale a **consolidação** do periódico,
+por duas vias: **Scopus ou Web of Science** (percentil 50 ou mais em área de
+indexação relacionada à Saúde Coletiva) ou **SciELO** (coleção Saúde Pública
+com h5 do Google Scholar acima de 25). O veredito tem três estados:
+`consolidado`, `incerto` (depende de definição da área ou de dado que
+falta) e `nao_consolidado`. A shortlist é ranqueada por consolidação ×
+aderência × APC × OA × tempo × chance estimada. **Todo dado tem fonte +
+data; ausência é "não disponível", nunca chute.**
 
-Dois caveats de honestidade sempre explícitos: (1) o quartil SJR (Scimago)
-é *proxy* do CiteScore/Scopus — confirmar no scopus.com/sources; (2) verdict
-negativo pela Porta A não é definitivo (pode valer via CiteScore/JIF real ou
-WoS). Ver `consolidacao.py`.
+**Duas réguas.** O Qualis 2021-2024 não vale mais para a CAPES, mas ainda
+pontua no credenciamento do PPG em Saúde Pública (Resolução 02/2025). O
+relatório e o comando `painel` mostram o veredito e os pontos lado a lado.
+
+O que continua aproximado, sempre dito: (1) o percentil vem do quartil SJR
+do Scimago quando não há percentil oficial registrado (`registrar-percentil`);
+(2) a lista de categorias de saúde é curadoria (a área não nomeia nenhuma);
+(3) a Web of Science não é consultada. Ver `consolidacao.py`.
 
 Tarefa distinta do pipeline de busca de literatura (`tools/`, nível-artigo)
 — aqui a unidade é o periódico (ISSN). Skill que orquestra a parte com LLM:
@@ -33,11 +40,19 @@ Bootstrap (base vazia):
 python -m tools journals init-db
 python -m tools journals download-qualis           # XLSX Sucupira (LEGADO)
 python -m tools journals ingest-qualis --arquivo data/journals/raw/qualis_2021_2024.xlsx
-python -m tools journals ingest-scimago-categorias --csv data/journals/raw/scimago_categorias_2025.csv  # Porta A
-python -m tools journals ingest-scielo-sp          # Porta B (coleção SciELO SP)
+python -m tools journals ingest-scimago-categorias --csv data/journals/raw/scimago_categorias_2025.csv  # quartis por categoria
+python -m tools journals ingest-scielo-sp          # coleção SciELO Saúde Pública
+python -m tools journals ingest-scopus --xlsx data/journals/raw/scopus_ext_list_Oct_2026.xlsx  # indexação e categorias oficiais
+python -m tools journals download-scielo           # coleção SciELO Brasil (articlemeta)
+python -m tools journals ingest-scielo-colecao
+python -m tools journals capturar-h5 --idioma pt -o data/journals/raw/h5_google_pt_AAAA-MM-DD.csv
+python -m tools journals ingest-h5 --csv data/journals/raw/h5_google_pt_AAAA-MM-DD.csv
 python -m tools journals ingest-scimago --csv <CSV SJR>   # SJR geral (opcional)
 python -m tools journals seed-from-vault           # Nota curada do vault
 python -m tools journals enrich --all              # calcula a consolidação
+python -m tools journals recalcular                # reaplica as regras a toda a base, sem rede
+python -m tools journals painel -o painel.md       # as duas réguas, base inteira
+python -m tools journals registrar-percentil --issn ... --base scopus --categoria "..." --percentil 97 --fonte "URL e trecho"
 ```
 
 As fontes estáticas da consolidação — `scimago_categorias_2025.csv`
@@ -51,16 +66,19 @@ atualizar anualmente (Scimago sai em junho).
 | Arquivo | Papel |
 |---|---|
 | `db.py` | Schema SQLite + proveniência (`<campo>_fonte`, `_verificado_em`); migração de colunas |
-| `consolidacao.py` | **Motor Área 22**: Porta A (categorias de saúde × quartil) + Porta B (SciELO-SP); conjunto curado de categorias de saúde |
+| `consolidacao.py` | **Motor Área 22**: veredito em três estados (via Scopus/WoS e via SciELO), versão das regras em `REGRAS_VERSAO`; conjunto curado de categorias de saúde |
+| `scopus.py` | Ingere a lista pública de fontes da Scopus (indexação ativa/inativa e categorias ASJC oficiais; sem CiteScore) |
+| `h5.py` | Captura o h5 do Google Scholar Metrics (listas por idioma), casa título com ISSN e ingere o CSV revisado |
+| `painel.py` | Tabela da base inteira nas duas réguas: veredito de consolidação e pontos do Qualis 2021-2024 no credenciamento |
 | `qualis.py` | Baixa/ingere o Qualis 2021-2024 (LEGADO — retrospectivo) |
-| `scimago.py` | Ingere SJR geral + `ingerir_categorias` (Porta A) |
-| `scielo.py` | Ingere a coleção SciELO Saúde Pública (Porta B) |
+| `scimago.py` | Ingere SJR geral + `ingerir_categorias` (quartis por categoria) |
+| `scielo.py` | Ingere a coleção SciELO Saúde Pública e baixa/ingere outras coleções (SciELO Brasil) |
 | `seed_vault.py` | Parseia a Nota de Revistas e resolve ISSN por título |
 | `apis/` | Clientes nível-periódico: OpenAlex /sources, DOAJ, Crossref /journals, NLM Catalog |
 | `enrich.py` | Enriquecimento cache-first por TTL + cálculo da consolidação (sem LLM) |
 | `candidates.py` | Descoberta (OpenAlex /works) ∪ curados; comando `recommend` |
-| `rank.py` | Ranqueia por consolidação (eixo dominante) + fit + APC (`pesos.yaml`); nada é excluído por não-consolidação |
-| `report.py` | Relatório Markdown liderando pela consolidação + caveats; Qualis como legado |
+| `rank.py` | Ranqueia pelo veredito de consolidação (eixo dominante) + fit + APC (`pesos.yaml`); nada é excluído por não-consolidação |
+| `report.py` | Relatório Markdown com veredito, motivo e pendências; Qualis 2021-2024 e pontos como segunda régua |
 | `snapshot.py` | Captura páginas de editora (base auditável da extração) |
 | `import_extraction.py` | Grava extrações LLM validando trecho por substring (anti-alucinação) |
 | `llm.py` | Backend Ollama opcional (re-varredura em massa local) |
@@ -77,9 +95,13 @@ só as listas de curadoria em markdown (`raw/*.md`).
 ## Fontes de dados
 
 **Consolidação (critério vigente)**: Scimago categorias por quartil
-(Porta A, proxy do CiteScore) + coleção SciELO Saúde Pública / articlemeta
-(Porta B). **Qualis 2021-2024** (Sucupira legado, XLSX): retrospectivo, só
-para artigos até 2024. OpenAlex /sources: ISSN, métricas, tópicos, OA,
+(aproximação do percentil); lista pública de fontes da Scopus
+(`ext_list_<mês>_<ano>.xlsx`, elsevier.com/products/scopus/content:
+indexação e categorias ASJC); coleções SciELO Saúde Pública e Brasil
+(articlemeta); h5 do Google Scholar Metrics (listas públicas por idioma);
+percentis oficiais registrados à mão. **Qualis 2021-2024** (Sucupira,
+XLSX): não vale para a CAPES a partir de 2025; segue pontuando no
+credenciamento do programa. OpenAlex /sources: ISSN, métricas, tópicos, OA,
 apc_usd. DOAJ v4: APC (valor+moeda), licença, peer review, waiver. Crossref
 /journals: fallback de identidade. NLM Catalog: indexação MEDLINE. Scimago:
 SJR/quartil geral. Tempo/taxa/tipos: só por extração de página de editora

@@ -28,7 +28,7 @@ def exportar_nota(conn: sqlite3.Connection, output: Path | None = None) -> int:
         return 1
 
     # Agrupa pela consolidação Área 22 (critério VIGENTE), não mais pelo
-    # Qualis (retrospectivo). Ordem: consolidado > borderline > fora de porta.
+    # Qualis (retrospectivo). Ordem: consolidado > incerto > não consolidado.
     grupos: dict[str, list[str]] = {}
     for c in curados:
         row = get_periodico(conn, c["issn_l"])
@@ -57,10 +57,10 @@ def exportar_nota(conn: sqlite3.Connection, output: Path | None = None) -> int:
         "",
     ]
     ordem_grupos = [
-        ("consolidado", "Consolidados (Porta A Q1/Q2 ou Porta B SciELO-SP)"),
-        ("borderline", "Borderline — saúde só em Q3/Q4 pelo SJR (conferir CiteScore)"),
-        ("fora", "Fora de porta pelo Scopus — só via destaque qualitativo"),
-        ("sem_dado", "Sem dado de categoria — verificar manual"),
+        ("consolidado", "Consolidadas (regras da Área 22 para 2025-2028)"),
+        ("incerto", "Incertas (dependem de definição da área ou de dado que falta)"),
+        ("nao_consolidado", "Não consolidadas (só pela rota do destaque qualitativo)"),
+        ("sem_veredito", "Sem veredito (rodar `recalcular`)"),
     ]
     for chave, titulo_secao in ordem_grupos:
         if chave not in grupos:
@@ -91,14 +91,8 @@ def exportar_nota(conn: sqlite3.Connection, output: Path | None = None) -> int:
 
 
 def _grupo_consolidacao(row: sqlite3.Row) -> str:
-    """Chave de agrupamento por consolidação Área 22."""
-    if row["consolidado"] == 1:
-        return "consolidado"
-    if row["porta_a_status"] == "nao_por_scimago":
-        return "borderline"
-    if row["porta_a_status"] == "sem_categoria_saude":
-        return "fora"
-    return "sem_dado"
+    """Chave de agrupamento pelo veredito da Área 22."""
+    return row["veredito"] or "sem_veredito"
 
 
 def _bullet(curado: sqlite3.Row, row: sqlite3.Row) -> str:
@@ -106,19 +100,8 @@ def _bullet(curado: sqlite3.Row, row: sqlite3.Row) -> str:
     if curado["escopo_texto"]:
         partes.append(f" — {curado['escopo_texto']}.")
     # Consolidação (evidência)
-    if row["consolidado"] == 1:
-        vias = []
-        if row["porta_a_status"] == "consolidado":
-            vias.append(f"Porta A: {row['porta_a_categoria']} {row['porta_a_quartil']}")
-        if row["porta_b_scielo_sp"] == 1:
-            vias.append("Porta B: SciELO-SP")
-        partes.append(f" Consolidado ({'; '.join(vias)}).")
-    elif row["porta_a_status"] == "nao_por_scimago":
-        partes.append(
-            f" Saúde só em {row['porta_a_quartil']} pelo SJR — conferir CiteScore."
-        )
-    elif row["porta_a_status"] == "sem_categoria_saude":
-        partes.append(" Sem categoria de saúde no Scopus.")
+    if row["veredito_motivo"]:
+        partes.append(f" {row['veredito_motivo'].rstrip('.')}.")
     # APC
     if row["apc_valor"] == 0:
         apc = "Taxa: zero"

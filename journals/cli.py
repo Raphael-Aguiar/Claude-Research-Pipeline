@@ -108,6 +108,58 @@ def main(argv: list[str] | None = None) -> int:
     p_imp.add_argument("--arquivo", required=True,
                        help="JSON com extrações dos subagentes")
 
+    p_isc = sub.add_parser(
+        "ingest-scopus",
+        help="Ingerir a lista pública de fontes da Scopus (indexação e categorias)",
+    )
+    p_isc.add_argument("--xlsx", required=True,
+                       help="ext_list_<mês>_<ano>.xlsx baixado de elsevier.com")
+
+    p_dsc = sub.add_parser(
+        "download-scielo", help="Baixar a lista de uma coleção SciELO (articlemeta)"
+    )
+    p_dsc.add_argument("--colecao", default="scl", help="scl = SciELO Brasil")
+    p_dsc.add_argument("--destino", default=str(RAW_DIR / "scielo_brasil.json"))
+
+    p_isco = sub.add_parser(
+        "ingest-scielo-colecao", help="Ingerir o JSON de uma coleção SciELO"
+    )
+    p_isco.add_argument("--colecao", default="scl")
+    p_isco.add_argument("--arquivo", default=str(RAW_DIR / "scielo_brasil.json"))
+
+    p_ch5 = sub.add_parser(
+        "capturar-h5",
+        help="Capturar o h5 do Google Scholar Metrics (lista por idioma) em CSV",
+    )
+    p_ch5.add_argument("--idioma", default="pt", help="pt ou es")
+    p_ch5.add_argument("--output", "-o", required=True, help="CSV de saída")
+
+    p_ih5 = sub.add_parser("ingest-h5", help="Ingerir um CSV de h5 já revisado")
+    p_ih5.add_argument("--csv", required=True)
+
+    p_po = sub.add_parser(
+        "registrar-percentil",
+        help="Registrar percentil oficial (CiteScore ou JIF) lido em página oficial",
+    )
+    p_po.add_argument("--issn", required=True)
+    p_po.add_argument("--base", required=True, choices=["scopus", "wos"])
+    p_po.add_argument("--categoria", required=True)
+    p_po.add_argument("--percentil", required=True, type=float)
+    p_po.add_argument("--ano", type=int)
+    p_po.add_argument("--fonte", required=True, help="URL e trecho lido")
+
+    sub.add_parser(
+        "recalcular",
+        help="Reaplicar as regras de consolidação a toda a base (sem rede)",
+    )
+
+    p_pn = sub.add_parser(
+        "painel",
+        help="Tabela da base com as duas réguas: consolidação e Qualis 2021-2024",
+    )
+    p_pn.add_argument("--output", "-o", help="Arquivo Markdown (default: tela)")
+    p_pn.add_argument("--json", help="Também gravar os dados em JSON")
+
     sub.add_parser("status", help="Estado da base (contagens, registros vencidos)")
 
     p_exp = sub.add_parser(
@@ -194,6 +246,93 @@ def _dispatch(args) -> int:
             f"({stats['issns']} ISSNs)"
         )
         return 0
+
+    if args.command == "ingest-scopus":
+        from .scopus import ingerir_fontes
+
+        conn = jdb.connect()
+        jdb.init_db(conn)
+        stats = ingerir_fontes(conn, Path(args.xlsx))
+        print(
+            f"Scopus: {stats['fontes']:,} fontes, {stats['issns']:,} ISSNs, "
+            f"{stats['categorias_asjc']} categorias ASJC"
+        )
+        return 0
+
+    if args.command == "download-scielo":
+        from .scielo import baixar_colecao
+
+        stats = baixar_colecao(args.colecao, Path(args.destino))
+        print(f"Coleção {stats['colecao']}: {stats['periodicos']} periódicos em {args.destino}")
+        return 0
+
+    if args.command == "ingest-scielo-colecao":
+        from .scielo import ingerir_colecao
+
+        conn = jdb.connect()
+        jdb.init_db(conn)
+        stats = ingerir_colecao(conn, Path(args.arquivo), args.colecao)
+        print(f"SciELO {args.colecao}: {stats['periodicos']} periódicos ({stats['issns']} ISSNs)")
+        return 0
+
+    if args.command == "capturar-h5":
+        from .h5 import capturar_lista, resolver_issns, salvar_csv
+
+        conn = jdb.connect()
+        jdb.init_db(conn)
+        itens = resolver_issns(conn, capturar_lista(args.idioma))
+        salvar_csv(itens, Path(args.output))
+        sem = [i["titulo"] for i in itens if not i["issn"]]
+        print(f"h5: {len(itens)} títulos em {args.output}; {len(sem)} sem ISSN (revisar à mão)")
+        return 0
+
+    if args.command == "ingest-h5":
+        from .h5 import ingerir_h5
+
+        conn = jdb.connect()
+        jdb.init_db(conn)
+        stats = ingerir_h5(conn, Path(args.csv))
+        print(f"h5: {stats['gravados']} gravados de {stats['linhas']} linhas ({stats['sem_issn']} sem ISSN)")
+        return 0
+
+    if args.command == "registrar-percentil":
+        conn = jdb.connect()
+        jdb.init_db(conn)
+        issn = jdb.normalizar_issn(args.issn)
+        if not issn:
+            print(f"ISSN inválido: {args.issn}", file=sys.stderr)
+            return 1
+        conn.execute(
+            "INSERT OR REPLACE INTO percentis_oficiais (issn, base, categoria, "
+            "percentil, ano, fonte, verificado_em) VALUES (?,?,?,?,?,?,?)",
+            (issn, args.base, args.categoria, args.percentil, args.ano,
+             args.fonte, jdb.hoje_iso()),
+        )
+        conn.commit()
+        print(f"Percentil oficial registrado: {issn} {args.categoria} {args.percentil:g}")
+        return 0
+
+    if args.command == "recalcular":
+        from .consolidacao import REGRAS_VERSAO, recalcular_todos
+
+        conn = jdb.connect()
+        jdb.init_db(conn)
+        contagem = recalcular_todos(conn)
+        print(f"Regras: {REGRAS_VERSAO}")
+        for k in ("consolidado", "incerto", "nao_consolidado"):
+            print(f"  {k}: {contagem.get(k, 0)}")
+        return 0
+
+    if args.command == "painel":
+        from .painel import gerar_painel
+
+        conn = jdb.connect()
+        jdb.init_db(conn)
+        return gerar_painel(
+            conn,
+            output=Path(args.output) if args.output else None,
+            json_path=Path(args.json) if args.json else None,
+        )
 
     if args.command == "seed-from-vault":
         from .seed_vault import semear
@@ -286,8 +425,16 @@ def _cmd_status() -> int:
 
     print(f"Base: {DB_PATH}")
     print(f"  periodicos:            {contar('SELECT COUNT(*) FROM periodicos'):,}")
-    print(f"    consolidados Área 22: "
-          f"{contar('SELECT COUNT(*) FROM periodicos WHERE consolidado = 1')}")
+    for rotulo, valor in (("consolidadas", "consolidado"), ("incertas", "incerto"),
+                          ("não consolidadas", "nao_consolidado")):
+        n = conn.execute(
+            "SELECT COUNT(*) FROM periodicos WHERE veredito = ?", (valor,)
+        ).fetchone()[0]
+        print(f"    {rotulo + ':':<22}{n}")
+    print(f"  scopus_fontes:         {contar('SELECT COUNT(*) FROM scopus_fontes'):,} ISSNs")
+    print(f"  scielo_colecoes:       {contar('SELECT COUNT(*) FROM scielo_colecoes'):,} ISSNs")
+    print(f"  h5_google:             {contar('SELECT COUNT(*) FROM h5_google')} ISSNs")
+    print(f"  percentis_oficiais:    {contar('SELECT COUNT(*) FROM percentis_oficiais')}")
     print(f"  qualis_raw (legado):   {contar('SELECT COUNT(*) FROM qualis_raw'):,}")
     print(f"  scimago_categorias:    {contar('SELECT COUNT(*) FROM scimago_categorias'):,} "
           f"linhas ({contar('SELECT COUNT(DISTINCT issn) FROM scimago_categorias'):,} ISSNs)")

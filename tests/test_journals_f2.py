@@ -61,7 +61,10 @@ def test_consolidado_pontua_mais_que_armadilha(conn):
     r = ranquear(conn, ["1111-1111", "3333-3333"], Counter(), set(), CONSULTA)
     por = {f["issn_l"]: f for f in r["finalistas"]}
     assert por["1111-1111"]["componentes"]["consolidacao"] == 1.0
-    assert por["3333-3333"]["componentes"]["consolidacao"] == 0.10
+    # só Educação/Computação no 1º quartil: "incerta" (a área não disse
+    # quais categorias contam), abaixo da consolidada e acima da não consolidada
+    assert por["3333-3333"]["componentes"]["consolidacao"] == 0.50
+    assert por["3333-3333"]["veredito"] == "incerto"
     assert por["1111-1111"]["pre_score"] > por["3333-3333"]["pre_score"]
 
 
@@ -71,7 +74,7 @@ def test_armadilha_educacao_sinalizada_nao_excluida(conn):
     f = r["finalistas"][0]
     assert f["porta_a_status"] == "sem_categoria_saude"
     assert f["consolidado"] == 0
-    assert any("SEM categoria de saúde" in fl for fl in f["flags"])
+    assert any("não é categoria de saúde" in fl for fl in f["flags"])
 
 
 def test_porta_b_scielo_consolida(conn):
@@ -87,7 +90,8 @@ def test_nao_por_scimago_borderline(conn):
     f = r["finalistas"][0]
     assert f["porta_a_status"] == "nao_por_scimago"
     assert f["consolidado"] == 0
-    assert any("CiteScore/JIF" in fl for fl in f["flags"])
+    assert f["veredito"] == "nao_consolidado"
+    assert any("não consolidada" in fl and "quartil" in fl for fl in f["flags"])
 
 
 def test_apc_zero_maximiza_componente(conn):

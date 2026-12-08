@@ -49,8 +49,9 @@ def ranquear(
     """Pré-score por consolidação Área 22 + fit. Retorna finalistas ordenados.
 
     Sem filtro duro: nada é excluído por não-consolidação (a rota do
-    destaque qualitativo permanece); periódicos fora de porta entram
-    ranqueados e sinalizados. `excluidos` guarda só ISSNs sem registro.
+    destaque qualitativo permanece); periódicos incertos ou não
+    consolidados entram ranqueados e sinalizados. `excluidos` guarda só
+    ISSNs sem registro.
     """
     cfg = carregar_pesos(pesos_path)
     pesos = cfg["pesos"]
@@ -137,37 +138,23 @@ def ranquear(
 
 
 def _valor_consolidacao(row, cfg: dict, flags: list) -> float:
-    """Componente de consolidação Área 22 (0-1) + flags honestas."""
+    """Componente de consolidação Área 22 (0-1), pelo veredito, + flags."""
     vc = cfg["valor_consolidacao"]
-    status = row["porta_a_status"]
-    porta_b = row["porta_b_scielo_sp"] == 1
-    quartil = row["porta_a_quartil"]
-
-    if status == "consolidado" and quartil == "Q1":
-        valor = vc["porta_a_q1"]
-    elif status == "consolidado" and quartil == "Q2":
-        valor = vc["porta_a_q2"]
-    elif porta_b:
-        valor = vc["porta_b"]
-        flags.append("consolidação via Porta B (SciELO-SP) — confirmar h5 > P60")
-    elif status == "nao_por_scimago":
-        valor = vc["nao_por_scimago"]
-        flags.append(
-            f"saúde só em {quartil} pelo SJR — pode cumprir via CiteScore/JIF real"
-        )
-    elif status == "sem_categoria_saude":
-        valor = vc["sem_categoria_saude"]
-        flags.append(
-            "SEM categoria de saúde no Scopus — não cumpre Porta A "
-            "(rota: destaque qualitativo)"
-        )
-    else:  # sem_dado ou None
-        valor = vc["sem_dado"]
-        flags.append("consolidação não determinável — verificar Scopus/JCR manual")
-
-    if porta_b and valor < vc["porta_b"]:
-        valor = vc["porta_b"]  # Porta B resgata mesmo com Porta A fraca
-    return valor
+    veredito = row["veredito"]
+    if veredito == "consolidado":
+        chave = "consolidado_alta" if row["veredito_confianca"] == "alta" else "consolidado_media"
+    elif veredito in ("incerto", "nao_consolidado"):
+        chave = veredito
+    else:
+        chave = "sem_veredito"
+        flags.append("consolidação não calculada — rodar `recalcular`")
+    if veredito in ("incerto", "nao_consolidado") and row["veredito_motivo"]:
+        flags.append(f"{'incerta' if veredito == 'incerto' else 'não consolidada'}: "
+                     f"{row['veredito_motivo']}")
+    for pend in json.loads(row["veredito_pendencias"] or "[]"):
+        if veredito == "consolidado":
+            flags.append(pend)
+    return vc[chave]
 
 
 def _montar_finalista(
@@ -186,7 +173,16 @@ def _montar_finalista(
         "issn_l": row["issn_l"],
         "titulo": row["titulo"],
         "editora": row["editora"],
-        # Consolidação Área 22 (critério vigente)
+        # Consolidação Área 22 (critério vigente): o que vale é o veredito
+        "veredito": row["veredito"],
+        "veredito_via": row["veredito_via"],
+        "veredito_confianca": row["veredito_confianca"],
+        "veredito_motivo": row["veredito_motivo"],
+        "veredito_pendencias": json.loads(row["veredito_pendencias"] or "[]"),
+        "scopus_status": row["scopus_status"],
+        "scielo_colecoes": json.loads(row["scielo_colecoes"] or "[]"),
+        "h5": row["h5"],
+        "regras_versao": row["regras_versao"],
         "consolidado": row["consolidado"],
         "porta_a_status": row["porta_a_status"],
         "porta_a_categoria": row["porta_a_categoria"],
@@ -197,6 +193,9 @@ def _montar_finalista(
         "consolidacao_verificado_em": row["consolidacao_verificado_em"],
         # Qualis 2021-2024 = legado retrospectivo
         "qualis_estrato": row["qualis_estrato"],
+        "qualis_pontos": carregar_pesos().get("pontos_credenciamento", {}).get(
+            row["qualis_estrato"] or ""
+        ),
         "qualis_fonte": row["qualis_fonte"],
         "qualis_areas": json.loads(row["qualis_areas"] or "[]"),
         "apc_display": apc_display,

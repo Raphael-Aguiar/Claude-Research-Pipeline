@@ -1,8 +1,8 @@
 """Relatório Markdown da recomendação — todo dado com fonte e data.
 
-Critério VIGENTE: consolidação da Área 22 (ciclo 2025-2028). O Qualis
-2021-2024 aparece apenas como campo LEGADO (retrospectivo: só classifica
-artigos publicados até 2024).
+Critério VIGENTE: consolidação da Área 22 (ciclo 2025-2028), em três
+vereditos. O Qualis 2021-2024 aparece como segunda régua: não vale mais
+para a CAPES, mas pontua no credenciamento do programa.
 
 Sem julgamento LLM: tabela + fichas com proveniência.
 Com julgamento (JSON do modelo forte): shortlist narrada primeiro.
@@ -14,41 +14,46 @@ import json
 from datetime import date
 from pathlib import Path
 
-from .consolidacao import rotulo_status
+from .consolidacao import (H5_CORTE, REGRAS_VERSAO, rotulo_status,
+                           rotulo_veredito)
 
 CAVEATS = (
     "> **Como ler a consolidação (Área 22, ciclo 2025-2028).** O Qualis "
-    "Periódicos foi descontinuado; para artigos publicados de 2025 em diante "
-    "vale a *consolidação* do periódico. **Porta A**: categoria de saúde no "
-    "Scopus/WoS com percentil ≥50 (Q1/Q2). **Porta B**: coleção SciELO Saúde "
-    "Pública com h5 > percentil 60.\n"
+    "Periódicos foi descontinuado e a CAPES não publica lista de revistas. "
+    "Para artigos de 2025 em diante vale a *consolidação* do periódico. "
+    "**Via Scopus ou Web of Science**: indicador de impacto no percentil 50 "
+    "ou acima em área de indexação relacionada à Saúde Coletiva. **Via "
+    f"SciELO**: coleção SciELO Saúde Pública com h5 acima de {H5_CORTE} no "
+    "Google Scholar.\n"
     ">\n"
-    "> **Dois cuidados de honestidade**: (1) usamos o quartil **SJR (Scimago)** "
-    "como *proxy* do CiteScore/Scopus — correlato, não idêntico; um verdict "
-    "\"consolidado\" deve ser **confirmado no CiteScore (scopus.com/sources)**. "
-    "(2) Um verdict **negativo pela Porta A não é definitivo** — o periódico "
-    "ainda pode cumprir via CiteScore/JIF real ou via Web of Science, que não "
-    "consultamos. A categoria que casou é sempre mostrada.\n"
+    "> **Três vereditos.** *Consolidada*: cumpre uma das vias. *Incerta*: "
+    "depende de ponto que a área não definiu (quais categorias contam; qual "
+    "redação da via SciELO vale) ou de dado que falta. *Não consolidada*: "
+    "não cumpre nenhuma via pelo que foi conferido.\n"
     ">\n"
-    "> **Qualis 2021-2024 = legado**: só vale para classificar artigos "
-    "publicados **até 2024**. Não use para decidir onde submeter agora."
+    "> **O que é aproximado.** O percentil vem do quartil do Scimago quando "
+    "não há percentil oficial registrado; a lista de categorias de saúde é "
+    "curadoria do Radar; a Web of Science não é consultada.\n"
+    ">\n"
+    "> **Duas réguas.** O Qualis 2021-2024 não vale mais para a CAPES, mas "
+    "ainda pontua no credenciamento do Programa de Pós-Graduação em Saúde "
+    "Pública (Resolução 02/2025). A coluna de pontos mostra essa segunda "
+    f"régua.\n>\n> Regras: {REGRAS_VERSAO}."
 )
+
+_MARCA = {"consolidado": "✅", "incerto": "❓", "nao_consolidado": "❌"}
 
 
 def _consol_curto(f: dict) -> str:
     """Rótulo curto de consolidação para a tabela."""
-    if f.get("consolidado"):
-        vias = []
-        if f["porta_a_status"] == "consolidado":
-            vias.append(f"A:{f['porta_a_categoria']} {f['porta_a_quartil']}")
-        if f["porta_b_scielo_sp"]:
-            vias.append("B:SciELO-SP")
-        return "✅ " + " + ".join(vias)
-    if f["porta_a_status"] == "nao_por_scimago":
-        return f"⚠️ saúde {f['porta_a_quartil']} (SJR)"
-    if f["porta_a_status"] == "sem_categoria_saude":
-        return "❌ sem cat. saúde"
-    return "❓ sem dado"
+    veredito = f.get("veredito")
+    texto = f"{_MARCA.get(veredito, '·')} {rotulo_veredito(veredito)}"
+    if veredito == "consolidado" and f.get("veredito_via") == "scopus_wos":
+        if f.get("porta_a_categoria"):
+            texto += f" ({f['porta_a_categoria']} {f['porta_a_quartil']})"
+    elif veredito == "consolidado":
+        texto += f" (SciELO Saúde Pública, h5 {f.get('h5')})"
+    return texto
 
 
 def gerar_relatorio(
@@ -94,10 +99,10 @@ def gerar_relatorio(
 
     linhas += ["## Finalistas (dados verificados)", ""]
     linhas += [
-        "| # | Periódico | Consolidado (Área 22) | Qualis 21-24 (legado) | "
-        "APC | OA | MEDLINE | Citações/2a |",
-        "|---|-----------|-----------------------|-----------------------|"
-        "-----|----|---------| ------------|",
+        "| # | Periódico | Área 22 (2025-2028) | Qualis 21-24 | Pontos no "
+        "credenciamento | APC | OA | MEDLINE | Citações/2a |",
+        "|---|-----------|---------------------|--------------|"
+        "-----|-----|----|---------|-------------|",
     ]
     for i, f in enumerate(dados["finalistas"], 1):
         oa = {1: "sim", 0: "não"}.get(f["is_oa"], "n/d")
@@ -107,6 +112,7 @@ def gerar_relatorio(
         qualis = f["qualis_estrato"] or "não classif."
         linhas.append(
             f"| {i} | {f['titulo']} | {_consol_curto(f)} | {qualis} "
+            f"| {f.get('qualis_pontos') if f.get('qualis_pontos') is not None else '—'} "
             f"| {f['apc_display']} | {oa} | {med} | {cit} |"
         )
     linhas.append("")
@@ -131,20 +137,33 @@ def _ficha(f: dict) -> list[str]:
     linhas.append(f"- ISSN-L: `{f['issn_l']}` · Editora: {f['editora'] or 'n/d'}")
 
     # Consolidação (critério vigente) — em primeiro lugar
-    consol = "**SIM**" if f.get("consolidado") else "**não** (pelo que temos)"
-    linhas.append(f"- Consolidado Área 22 (2025-2028): {consol}")
-    linhas.append(f"    - Porta A: {rotulo_status(f['porta_a_status'])}")
+    linhas.append(
+        f"- Área 22 (2025-2028): **{rotulo_veredito(f.get('veredito'))}** "
+        f"(confiança {f.get('veredito_confianca') or 'n/d'})"
+    )
+    if f.get("veredito_motivo"):
+        linhas.append(f"    - Por quê: {f['veredito_motivo']}")
+    for pend in f.get("veredito_pendencias") or []:
+        if pend != f.get("veredito_motivo"):
+            linhas.append(f"    - Em aberto: {pend}")
+    scopus = {
+        "ativa": "ativa", "inativa": "inativa", "descontinuada": "descontinuada",
+        "fora": "fora da lista",
+    }.get(f.get("scopus_status") or "", "não conferida")
+    linhas.append(f"    - Scopus (lista de fontes): {scopus}")
+    linhas.append(f"    - Scimago: {rotulo_status(f['porta_a_status'])}")
     if f["porta_a_categorias"]:
         cats = "; ".join(
             f"{c['categoria']} {c['quartil']}" for c in f["porta_a_categorias"][:6]
         )
-        linhas.append(f"    - Categorias de saúde (Scimago/proxy): {cats}")
-    sp = "sim" if f["porta_b_scielo_sp"] else "não"
-    linhas.append(
-        f"    - Porta B (SciELO Saúde Pública): {sp}"
-        + (" — confirmar h5 > percentil 60 no Google Scholar Metrics"
-           if f["porta_b_scielo_sp"] else "")
-    )
+        linhas.append(f"    - Categorias de saúde (Scimago): {cats}")
+    colecoes = f.get("scielo_colecoes") or []
+    if colecoes:
+        nomes = {"spa": "Saúde Pública", "scl": "Brasil"}
+        linhas.append(
+            "    - SciELO: " + ", ".join(nomes.get(c, c) for c in colecoes)
+            + (f"; h5 {f['h5']}" if f.get("h5") is not None else "; h5 não capturado")
+        )
     if f["consolidacao_fonte"]:
         linhas.append(
             f"    - Fonte: {f['consolidacao_fonte']} "
@@ -154,8 +173,10 @@ def _ficha(f: dict) -> list[str]:
     # Qualis legado
     if f["qualis_estrato"]:
         linhas.append(
-            f"- Qualis 2021-2024 (LEGADO — só artigos até 2024): "
-            f"**{f['qualis_estrato']}** (fonte: {f['qualis_fonte']})"
+            f"- Qualis 2021-2024 (não vale mais para a CAPES; ainda pontua no "
+            f"credenciamento do programa): **{f['qualis_estrato']}**"
+            + (f", {f['qualis_pontos']} pontos" if f.get("qualis_pontos") is not None else "")
+            + f" (fonte: {f['qualis_fonte']})"
         )
     else:
         linhas.append("- Qualis 2021-2024 (legado): não classificado")

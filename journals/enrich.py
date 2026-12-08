@@ -235,20 +235,16 @@ def enriquecer_um(
         )
 
     # Consolidação Área 22 (critério VIGENTE) — derivada de tabelas locais
-    # (categorias Scimago + coleção SciELO SP), sem HTTP.
+    # (Scimago, lista da Scopus, coleções SciELO, h5, percentis oficiais),
+    # sem HTTP.
     from .consolidacao import aplicar as aplicar_consolidacao
 
     v = aplicar_consolidacao(conn, issn_l, issns_conhecidos)
     qualis_txt = q["estrato"] if q else "não classificado"
-    cat_txt = ""
-    if v["porta_a_categoria"]:
-        cat_txt = f" {v['porta_a_categoria']} {v['porta_a_quartil']}"
-    porta_b_txt = "sim" if v["porta_b_scielo_sp"] else "não"
     print(
         f"    Qualis (legado 2021-2024): {qualis_txt} | "
-        f"Consolidado Área 22: {'SIM' if v['consolidado'] else 'não'} "
-        f"(Porta A: {v['porta_a_status']}{cat_txt}; "
-        f"Porta B SciELO-SP: {porta_b_txt})"
+        f"Área 22 (2025-2028): {v['veredito']} "
+        f"[confiança {v['veredito_confianca']}] — {v['veredito_motivo']}"
     )
 
 

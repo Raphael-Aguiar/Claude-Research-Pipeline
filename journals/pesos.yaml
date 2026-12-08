@@ -5,30 +5,46 @@
 # que apresenta trade-offs narrados, não um número único.
 #
 # Critério VIGENTE (ciclo CAPES 2025-2028, Área 22): o eixo dominante é a
-# CONSOLIDAÇÃO do periódico (Porta A bibliométrica ou Porta B SciELO-SP),
-# não mais o estrato Qualis — que virou retrospectivo (só vale para artigos
-# publicados até 2024). Ver consolidacao.py.
+# CONSOLIDAÇÃO do periódico (via Scopus/Web of Science ou via SciELO), em
+# três estados: consolidado, incerto e não consolidado. O estrato Qualis
+# virou retrospectivo para a CAPES, mas ainda pontua no credenciamento do
+# programa (segunda régua, abaixo). Ver consolidacao.py.
 #
 # Editável a qualquer momento; a soma não precisa ser 1 (é normalizada).
 
 pesos:
-  consolidacao: 0.40      # cumpre Porta A/B da Área 22 (eixo dominante)
+  consolidacao: 0.40      # veredito da Área 22 (eixo dominante)
   fit_tematico: 0.25      # aderência (busca OpenAlex + tópicos + curadoria)
   apc: 0.12               # acessibilidade financeira (APC menor = melhor)
   oa: 0.08                # open access
   seletividade: 0.08      # proxy: 2yr mean citedness (OpenAlex)
   indexacao: 0.07         # MEDLINE
 
-# Valor do componente de consolidação por status (escala 0-1).
-# Não classificado NÃO é excluído — recebe valor baixo e flag; a rota do
-# destaque qualitativo continua aberta para periódicos fora da Porta A.
+# Valor do componente de consolidação por veredito (escala 0-1). As regras
+# estão em consolidacao.py (REGRAS_VERSAO). Nada é excluído: a revista não
+# consolidada entra ranqueada e sinalizada, porque a rota do destaque
+# qualitativo continua aberta.
 valor_consolidacao:
-  porta_a_q1: 1.00        # categoria de saúde em Q1 (proxy CiteScore P75-100)
-  porta_a_q2: 0.85        # categoria de saúde em Q2 (proxy CiteScore P50-75)
-  porta_b: 0.85           # coleção SciELO Saúde Pública (h5 a confirmar)
-  nao_por_scimago: 0.45   # saúde só em Q3/Q4 pelo SJR (pode valer via CiteScore/JIF)
-  sem_dado: 0.35          # sem dado de categoria — verificar manual
-  sem_categoria_saude: 0.10  # armadilha: só Educação/Computação, sem porta de saúde
+  consolidado_alta: 1.00    # percentil oficial, 1º quartil ou SciELO SP com h5 e Qualis A
+  consolidado_media: 0.85   # 2º quartil do Scimago (perto do corte): confirmar na Scopus
+  incerto: 0.50             # depende de definição da área ou de dado que falta
+  nao_consolidado: 0.15     # não cumpre nenhuma via pelo que foi conferido
+  sem_veredito: 0.30        # registro ainda não recalculado
+
+# Segunda régua: pontos por estrato do Qualis 2021-2024 na regra de
+# credenciamento do Programa de Pós-Graduação em Saúde Pública da UFMG
+# (Resolução 02/2025, de 02/09/2025). Aparece no painel e nos relatórios;
+# não entra no pré-score.
+pontos_credenciamento:
+  A1: 100
+  A2: 85
+  A3: 75
+  A4: 60
+  B1: 35
+  B2: 25
+  B3: 15
+  B4: 5
+  C: 0
 
 # Teto de APC para normalização (USD). APC >= teto → componente 0.
 apc_teto_usd: 5000
