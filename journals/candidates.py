@@ -2,7 +2,8 @@
 
 Candidatos = periódicos-fonte dos trabalhos mais similares ao tema no
 OpenAlex /works (descoberta) ∪ lista curada do vault (curados) ∪ base
-local já enriquecida. Novos ISSNs são enriquecidos on-the-fly
+local das áreas de interesse (interesse.py; `--todas-as-areas` desliga
+o filtro). Novos ISSNs são enriquecidos on-the-fly
 (cache-first), depois o rank.py filtra e pré-pontua.
 """
 
@@ -85,6 +86,7 @@ def recomendar(
     top: int = 12,
     output: str | None = None,
     descoberta: bool = True,
+    todas_as_areas: bool = False,
 ) -> int:
     """Pipeline determinístico: candidatos → enriquecer → filtrar → pré-score."""
     from .rank import ranquear
@@ -124,8 +126,23 @@ def recomendar(
                 print(f"  {issn}: erro de rede ({e}) — pulando")
             time.sleep(0.1)
 
-    candidatos = sorted(curados_issns | ja_na_base | set(novos))
-    print(f"Candidatos totais: {len(candidatos)}")
+    # Filtro por área de interesse (interesse.py): da base só concorrem as
+    # revistas das áreas de Raphael. A de fora entra quando a busca DESTE
+    # tema a encontrou (fronteira menos óbvia), e sai sinalizada.
+    if todas_as_areas:
+        da_area = ja_na_base
+    else:
+        da_area = {
+            r["issn_l"] for r in conn.execute(
+                "SELECT issn_l FROM periodicos WHERE area_interesse = 1"
+            )
+        }
+    achados = set(frequencia) & (ja_na_base | set(novos))
+    candidatos = sorted(curados_issns | da_area | achados)
+    fora_trazidas = len(achados - da_area - curados_issns)
+    print(f"Candidatos totais: {len(candidatos)}"
+          + ("" if todas_as_areas else
+             f" (filtro por área ligado; {fora_trazidas} de fora trazidas pela busca)"))
 
     resultado = ranquear(
         conn, candidatos,

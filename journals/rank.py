@@ -129,6 +129,12 @@ def ranquear(
         if row["medline_indexado"] is None:
             flags.append("indexação MEDLINE não verificada")
 
+        if row["area_interesse"] == 0:
+            flags.append(
+                "fora das suas áreas habituais; apareceu pela busca deste tema"
+                + (f" ({row['area_motivo'].rstrip('.')})" if row["area_motivo"] else "")
+            )
+
         score = sum(pesos[k] * comp[k] for k in pesos) / soma_pesos
 
         finalistas.append(_montar_finalista(row, score, comp, flags, frequencia))
@@ -183,6 +189,8 @@ def _montar_finalista(
         "scielo_colecoes": json.loads(row["scielo_colecoes"] or "[]"),
         "h5": row["h5"],
         "regras_versao": row["regras_versao"],
+        "area_interesse": row["area_interesse"],
+        "area_motivo": row["area_motivo"],
         "consolidado": row["consolidado"],
         "porta_a_status": row["porta_a_status"],
         "porta_a_categoria": row["porta_a_categoria"],

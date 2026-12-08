@@ -213,6 +213,9 @@ _COLUNAS_NOVAS = {
     "h5": "INTEGER",
     "h5_fonte": "TEXT",
     "regras_versao": "TEXT",
+    # Filtro por área de interesse (interesse.py; pedido de 07/12/2026)
+    "area_interesse": "INTEGER",    # 1 = dialoga com as áreas de Raphael
+    "area_motivo": "TEXT",
 }
 
 _ISSN_RE = re.compile(r"^[0-9]{4}-?[0-9]{3}[0-9Xx]$")

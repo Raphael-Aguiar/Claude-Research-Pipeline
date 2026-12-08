@@ -60,3 +60,66 @@ categorias_fit_interesse:
   - "Health Information Management"
   - "Health Professions (miscellaneous)"
   - "Infectious Diseases"
+
+# Áreas de interesse de Raphael: por padrão o Radar só mostra revistas que
+# dialogam com elas (pedido de 07/12/2026). Regra em interesse.py. A revista
+# de fora continua na base e aparece quando a busca de um tema a encontra.
+# Para ajustar: mover nomes entre as listas, ou pôr o ISSN-L em `sempre` ou
+# `nunca`, e rodar `python -m tools journals recalcular`.
+areas_de_interesse:
+  decisivas:                # basta uma destas para a revista entrar
+    - "Health Policy"
+    - "Health (social science)"
+    - "Health Informatics"
+    - "Health Information Management"
+    - "Family Practice"
+    - "Education"
+    - "E-learning"
+    - "Artificial Intelligence"
+  categorias:               # de interesse, mas não podem ser minoria na revista
+    - "Public Health, Environmental and Occupational Health"
+    - "Epidemiology"
+    - "Health Professions (miscellaneous)"
+    - "Community and Home Care"
+    - "Leadership and Management"
+    - "Care Planning"
+    - "Public Administration"
+    - "Computer Science Applications"
+    - "Human-Computer Interaction"
+    - "Information Systems"
+    - "Information Systems and Management"
+    - "Management Information Systems"
+    - "Library and Information Sciences"
+    - "Communication"
+  neutras:                  # não contam a favor nem contra
+    - "Medicine (miscellaneous)"      # vale também para "General Medicine"
+    - "Multidisciplinary"
+    - "Computer Science (miscellaneous)"
+    - "Nursing (miscellaneous)"
+    - "Social Sciences (miscellaneous)"
+  topicos:                  # trechos de tópico do OpenAlex, para revista sem categoria
+    - "public health"
+    - "primary care"
+    - "health systems"
+    - "healthcare systems"
+    - "health services"
+    - "health policy"
+    - "healthcare policy"
+    - "healthcare quality"
+    - "healthcare regulation"
+    - "health, nursing, elderly care"   # rótulo do OpenAlex para a saúde coletiva brasileira
+    - "medical education"
+    - "healthcare education"
+    - "health sciences research and education"
+    - "telemedicine"
+    - "mhealth"
+    - "electronic health records"
+    - "health literacy"
+    - "global health"
+    - "in healthcare"
+    - "educational technology"
+    - "online and blended learning"
+    - "information science"
+  sempre: []                # ISSN-L que entra sempre
+  nunca: []                 # ISSN-L que fica sempre de fora
+

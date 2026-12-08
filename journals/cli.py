@@ -85,6 +85,8 @@ def main(argv: list[str] | None = None) -> int:
     p_rec.add_argument("--manuscrito", help="Arquivo .md do manuscrito")
     p_rec.add_argument("--top", type=int, default=12)
     p_rec.add_argument("--output", "-o", help="JSON de saída (finalistas)")
+    p_rec.add_argument("--todas-as-areas", action="store_true",
+                       help="Não filtrar pelas áreas de interesse (pesos.yaml)")
     p_rec.add_argument("--sem-descoberta", action="store_true",
                        help="Não buscar candidatos novos no OpenAlex (só base local)")
 
@@ -159,6 +161,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_pn.add_argument("--output", "-o", help="Arquivo Markdown (default: tela)")
     p_pn.add_argument("--json", help="Também gravar os dados em JSON")
+    p_pn.add_argument("--todas-as-areas", action="store_true",
+                      help="Incluir revistas fora das áreas de interesse")
 
     sub.add_parser("status", help="Estado da base (contagens, registros vencidos)")
 
@@ -321,6 +325,10 @@ def _dispatch(args) -> int:
         print(f"Regras: {REGRAS_VERSAO}")
         for k in ("consolidado", "incerto", "nao_consolidado"):
             print(f"  {k}: {contagem.get(k, 0)}")
+        from .interesse import aplicar_todos
+
+        area = aplicar_todos(conn)
+        print(f"Áreas de interesse: {area['dentro']} dentro, {area['fora']} fora")
         return 0
 
     if args.command == "painel":
@@ -332,6 +340,7 @@ def _dispatch(args) -> int:
             conn,
             output=Path(args.output) if args.output else None,
             json_path=Path(args.json) if args.json else None,
+            todas_as_areas=args.todas_as_areas,
         )
 
     if args.command == "seed-from-vault":
@@ -374,6 +383,7 @@ def _dispatch(args) -> int:
             top=args.top,
             output=args.output,
             descoberta=not args.sem_descoberta,
+            todas_as_areas=args.todas_as_areas,
         )
 
     if args.command == "report":
@@ -431,6 +441,8 @@ def _cmd_status() -> int:
             "SELECT COUNT(*) FROM periodicos WHERE veredito = ?", (valor,)
         ).fetchone()[0]
         print(f"    {rotulo + ':':<22}{n}")
+    print(f"    das suas áreas:       "
+          f"{contar('SELECT COUNT(*) FROM periodicos WHERE area_interesse = 1')}")
     print(f"  scopus_fontes:         {contar('SELECT COUNT(*) FROM scopus_fontes'):,} ISSNs")
     print(f"  scielo_colecoes:       {contar('SELECT COUNT(*) FROM scielo_colecoes'):,} ISSNs")
     print(f"  h5_google:             {contar('SELECT COUNT(*) FROM h5_google')} ISSNs")

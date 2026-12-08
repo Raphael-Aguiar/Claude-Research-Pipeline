@@ -5,7 +5,8 @@ Régua 2 (credenciamento no programa): estrato do Qualis 2021-2024 e os
 pontos da Resolução 02/2025 do PPG em Saúde Pública (pesos.yaml).
 
 Responde à pergunta "em quais revistas vale a pena publicar", sem tema:
-para ordenar por aderência a um manuscrito, use `recommend`.
+para ordenar por aderência a um manuscrito, use `recommend`. Por padrão só
+entram as revistas das áreas de interesse (interesse.py).
 """
 
 from __future__ import annotations
@@ -31,14 +32,16 @@ def _apc(row: sqlite3.Row) -> str:
     return "não disponível"
 
 
-def linhas_painel(conn: sqlite3.Connection) -> list[dict]:
-    """Uma entrada por periódico da base, com as duas réguas."""
+def linhas_painel(conn: sqlite3.Connection, todas_as_areas: bool = False) -> list[dict]:
+    """Uma entrada por periódico das áreas de interesse, com as duas réguas."""
     pontos = carregar_pesos().get("pontos_credenciamento", {})
     curados: dict[str, list[str]] = {}
     for c in conn.execute("SELECT origem, issn_l FROM curados WHERE issn_l IS NOT NULL"):
         curados.setdefault(c["issn_l"], []).append(c["origem"])
     saida = []
     for row in conn.execute("SELECT * FROM periodicos ORDER BY titulo"):
+        if not todas_as_areas and row["area_interesse"] == 0:
+            continue
         estrato = row["qualis_estrato"]
         saida.append({
             "issn_l": row["issn_l"],
@@ -61,6 +64,8 @@ def linhas_painel(conn: sqlite3.Connection) -> list[dict]:
             "apc_verificado_em": row["apc_verificado_em"] or row["doaj_verificado_em"],
             "is_oa": row["is_oa"],
             "medline": row["medline_indexado"],
+            "area_interesse": row["area_interesse"],
+            "area_motivo": row["area_motivo"],
             "listas": sorted(curados.get(row["issn_l"], [])),
             "homepage_url": row["homepage_url"],
         })
@@ -76,8 +81,9 @@ def gerar_painel(
     conn: sqlite3.Connection,
     output: Path | None = None,
     json_path: Path | None = None,
+    todas_as_areas: bool = False,
 ) -> int:
-    dados = linhas_painel(conn)
+    dados = linhas_painel(conn, todas_as_areas)
     if json_path:
         json_path.write_text(
             json.dumps(dados, ensure_ascii=False, indent=1), encoding="utf-8"
@@ -86,7 +92,9 @@ def gerar_painel(
         f"# Painel do Radar Qualis — {date.today().isoformat()}",
         "",
         f"Regras de consolidação: {REGRAS_VERSAO}. Pontos: Resolução 02/2025 do "
-        "PPG em Saúde Pública (Qualis 2021-2024).",
+        "PPG em Saúde Pública (Qualis 2021-2024). "
+        + ("Todas as áreas." if todas_as_areas else
+           "Só revistas das suas áreas de interesse (`--todas-as-areas` mostra o resto)."),
         "",
     ]
     for chave in ("consolidado", "incerto", "nao_consolidado", None):

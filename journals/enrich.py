@@ -240,6 +240,9 @@ def enriquecer_um(
     from .consolidacao import aplicar as aplicar_consolidacao
 
     v = aplicar_consolidacao(conn, issn_l, issns_conhecidos)
+    from .interesse import aplicar_interesse
+
+    aplicar_interesse(conn, issn_l)
     qualis_txt = q["estrato"] if q else "não classificado"
     print(
         f"    Qualis (legado 2021-2024): {qualis_txt} | "

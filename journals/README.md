@@ -13,6 +13,13 @@ falta) e `nao_consolidado`. A shortlist é ranqueada por consolidação ×
 aderência × APC × OA × tempo × chance estimada. **Todo dado tem fonte +
 data; ausência é "não disponível", nunca chute.**
 
+**Filtro por área (07/12/2026).** Por padrão só concorrem as revistas das
+áreas de interesse de Raphael (saúde coletiva, políticas, atenção primária,
+saúde digital, educação, tecnologia e IA). Revista de outra área (imunologia,
+microbiologia etc.) fica na base e aparece, sinalizada, quando a busca de um
+tema de fronteira a encontra. Ajuste em `pesos.yaml` (`areas_de_interesse`);
+`--todas-as-areas` desliga o filtro.
+
 **Duas réguas.** O Qualis 2021-2024 não vale mais para a CAPES, mas ainda
 pontua no credenciamento do PPG em Saúde Pública (Resolução 02/2025). O
 relatório e o comando `painel` mostram o veredito e os pontos lado a lado.
@@ -69,7 +76,8 @@ atualizar anualmente (Scimago sai em junho).
 | `consolidacao.py` | **Motor Área 22**: veredito em três estados (via Scopus/WoS e via SciELO), versão das regras em `REGRAS_VERSAO`; conjunto curado de categorias de saúde |
 | `scopus.py` | Ingere a lista pública de fontes da Scopus (indexação ativa/inativa e categorias ASJC oficiais; sem CiteScore) |
 | `h5.py` | Captura o h5 do Google Scholar Metrics (listas por idioma), casa título com ISSN e ingere o CSV revisado |
-| `painel.py` | Tabela da base inteira nas duas réguas: veredito de consolidação e pontos do Qualis 2021-2024 no credenciamento |
+| `painel.py` | Tabela das revistas das áreas de interesse nas duas réguas: veredito de consolidação e pontos do Qualis 2021-2024 no credenciamento (`--todas-as-areas` inclui o resto) |
+| `interesse.py` | **Filtro por área de interesse**: marca em `area_interesse` as revistas que dialogam com as áreas de Raphael (lista em `pesos.yaml`, `areas_de_interesse`); `recommend` e `painel` filtram por padrão, e a revista de fora volta quando a busca do tema a encontra |
 | `qualis.py` | Baixa/ingere o Qualis 2021-2024 (LEGADO — retrospectivo) |
 | `scimago.py` | Ingere SJR geral + `ingerir_categorias` (quartis por categoria) |
 | `scielo.py` | Ingere a coleção SciELO Saúde Pública e baixa/ingere outras coleções (SciELO Brasil) |
