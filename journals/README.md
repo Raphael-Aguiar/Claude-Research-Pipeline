@@ -37,6 +37,7 @@ Tarefa distinta do pipeline de busca de literatura (`tools/`, nível-artigo)
 
 ```bash
 cd ~/bin/escrita-tooling && source .venv/bin/activate
+python -m tools journals checar "nome ou ISSN"     # status de qualquer revista, sem rede
 python -m tools journals status                    # estado da base
 python -m tools journals recommend --tema "..." -o finalistas.json
 python -m tools journals report --finalistas finalistas.json -o rel.md
@@ -77,6 +78,7 @@ atualizar anualmente (Scimago sai em junho).
 | `scopus.py` | Ingere a lista pública de fontes da Scopus (indexação ativa/inativa e categorias ASJC oficiais; sem CiteScore) |
 | `h5.py` | Captura o h5 do Google Scholar Metrics (listas por idioma), casa título com ISSN e ingere o CSV revisado |
 | `painel.py` | Tabela das revistas das áreas de interesse nas duas réguas: veredito de consolidação e pontos do Qualis 2021-2024 no credenciamento (`--todas-as-areas` inclui o resto) |
+| `checar.py` | **Checagem por nome ou ISSN** de qualquer periódico das bases locais (64 mil), sem rede: comando `checar`; `exportar-indice` grava `data/journals/indice_checagem.json`, que o site usa na página "Checar uma revista" (`recalcular` já o regenera) |
 | `interesse.py` | **Filtro por área de interesse**: marca em `area_interesse` as revistas que dialogam com as áreas de Raphael (lista em `pesos.yaml`, `areas_de_interesse`); `recommend` e `painel` filtram por padrão, e a revista de fora volta quando a busca do tema a encontra |
 | `qualis.py` | Baixa/ingere o Qualis 2021-2024 (LEGADO — retrospectivo) |
 | `scimago.py` | Ingere SJR geral + `ingerir_categorias` (quartis por categoria) |

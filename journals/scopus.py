@@ -83,20 +83,20 @@ def ingerir_fontes(conn: sqlite3.Connection, xlsx: Path) -> dict:
         ativo = 1 if str(row[c_ativo] or "").strip().lower() == "active" else 0
         descont = 1 if str(row[c_desc] or "").strip() else 0
         fontes += 1
-        for bruto in (row[c_issn], row[c_eissn]):
-            issn = _issn(bruto)
-            if issn:
-                registros.append((
-                    issn, str(row[c_tit]).strip(), ativo, descont,
-                    str(row[c_cob] or "").strip() or None,
-                    str(row[c_tipo] or "").strip() or None,
-                    asjc, fonte, agora,
-                ))
+        par = [i for i in (_issn(row[c_issn]), _issn(row[c_eissn])) if i]
+        for issn in par:
+            outro = next((i for i in par if i != issn), None)
+            registros.append((
+                issn, str(row[c_tit]).strip(), ativo, descont,
+                str(row[c_cob] or "").strip() or None,
+                str(row[c_tipo] or "").strip() or None,
+                asjc, fonte, agora, outro,
+            ))
 
     conn.execute("DELETE FROM scopus_fontes")
     conn.executemany(
         "INSERT OR REPLACE INTO scopus_fontes (issn, titulo, ativo, descontinuado, "
-        "cobertura, tipo, asjc, fonte, ingerido_em) VALUES (?,?,?,?,?,?,?,?,?)",
+        "cobertura, tipo, asjc, fonte, ingerido_em, par) VALUES (?,?,?,?,?,?,?,?,?,?)",
         registros,
     )
     conn.commit()

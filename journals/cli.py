@@ -150,6 +150,20 @@ def main(argv: list[str] | None = None) -> int:
     p_po.add_argument("--ano", type=int)
     p_po.add_argument("--fonte", required=True, help="URL e trecho lido")
 
+    p_ck = sub.add_parser(
+        "checar",
+        help="Status de consolidação de qualquer periódico, por nome ou ISSN (sem rede)",
+    )
+    p_ck.add_argument("consulta", nargs="+", help="Nome (ou parte) ou ISSN")
+    p_ck.add_argument("--limite", type=int, default=8)
+    p_ck.add_argument("--json", action="store_true", help="Saída em JSON")
+
+    p_ix = sub.add_parser(
+        "exportar-indice",
+        help="Gravar o veredito de todos os periódicos conhecidos (busca do site)",
+    )
+    p_ix.add_argument("--output", "-o", default=str(DATA_DIR / "indice_checagem.json"))
+
     sub.add_parser(
         "recalcular",
         help="Reaplicar as regras de consolidação a toda a base (sem rede)",
@@ -316,6 +330,30 @@ def _dispatch(args) -> int:
         print(f"Percentil oficial registrado: {issn} {args.categoria} {args.percentil:g}")
         return 0
 
+    if args.command == "checar":
+        import json as _json
+
+        from .checar import checar, texto_checagem
+
+        conn = jdb.connect()
+        jdb.init_db(conn)
+        consulta = " ".join(args.consulta)
+        resultados = checar(conn, consulta, args.limite)
+        if args.json:
+            print(_json.dumps(resultados, ensure_ascii=False, indent=1))
+        else:
+            print(texto_checagem(consulta, resultados))
+        return 0
+
+    if args.command == "exportar-indice":
+        from .checar import exportar_indice
+
+        conn = jdb.connect()
+        jdb.init_db(conn)
+        stats = exportar_indice(conn, Path(args.output))
+        print(f"Índice: {stats['periodicos']:,} periódicos, {stats['bytes']:,} bytes em {args.output}")
+        return 0
+
     if args.command == "recalcular":
         from .consolidacao import REGRAS_VERSAO, recalcular_todos
 
@@ -329,6 +367,11 @@ def _dispatch(args) -> int:
 
         area = aplicar_todos(conn)
         print(f"Áreas de interesse: {area['dentro']} dentro, {area['fora']} fora")
+        from .checar import exportar_indice
+
+        stats = exportar_indice(conn, DATA_DIR / "indice_checagem.json")
+        print(f"Índice da checagem: {stats['periodicos']:,} periódicos "
+              f"({stats['bytes']:,} bytes em data/journals/indice_checagem.json)")
         return 0
 
     if args.command == "painel":
