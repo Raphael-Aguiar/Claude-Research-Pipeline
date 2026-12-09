@@ -108,7 +108,7 @@ CREATE TABLE IF NOT EXISTS scielo_sp (
   ingerido_em TEXT NOT NULL
 );
 
--- Lista curada (Nota do vault + revistas_Copy) usada na geração de candidatos.
+-- Lista curada (Nota da Wiki + revistas_Copy) usada na geração de candidatos.
 CREATE TABLE IF NOT EXISTS curados (
   origem TEXT NOT NULL,             -- ex: 'nota-ia-saude'
   titulo TEXT NOT NULL,

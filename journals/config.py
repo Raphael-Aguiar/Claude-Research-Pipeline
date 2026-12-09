@@ -13,7 +13,7 @@ RAW_DIR = DATA_DIR / "raw"            # planilhas baixadas (Qualis, SJR)
 SNAPSHOTS_DIR = DATA_DIR / "snapshots"  # texto de páginas de editora
 EXPORT_CSV = DATA_DIR / "periodicos_export.csv"
 
-# Nota curada no vault (dados-semente e destino do export)
+# Nota curada na Wiki (dados-semente e destino do export)
 NOTA_REVISTAS = (
     Path.home() / "PKM" / "Notas" / "Revistas para publicação — IA em saúde.md"
 )

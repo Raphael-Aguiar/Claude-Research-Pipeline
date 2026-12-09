@@ -4,7 +4,7 @@
 #
 # Referência: ~/bin/escrita-tooling/tools/README.md
 
-# Nome do projeto (deve corresponder à pasta em ~/PKM/Escrita/)
+# Nome do projeto (deve corresponder à pasta em ~/Wiki/Cockpit/Escrita/)
 project_name: "{{PROJECT_NAME}}"
 
 # Modalidade do pipeline:

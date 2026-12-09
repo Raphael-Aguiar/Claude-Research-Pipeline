@@ -1,7 +1,7 @@
 """Geração de candidatos e comando recommend (F2).
 
 Candidatos = periódicos-fonte dos trabalhos mais similares ao tema no
-OpenAlex /works (descoberta) ∪ lista curada do vault (curados) ∪ base
+OpenAlex /works (descoberta) ∪ lista curada da Wiki (curados) ∪ base
 local das áreas de interesse (interesse.py; `--todas-as-areas` desliga
 o filtro). Novos ISSNs são enriquecidos on-the-fly
 (cache-first), depois o rank.py filtra e pré-pontua.

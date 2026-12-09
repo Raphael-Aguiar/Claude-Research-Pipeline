@@ -168,7 +168,7 @@ cp tools/config.example.env tools/.env
 
 **Layout de diretórios (modelo híbrido, 2026-05-28):** o código vive em
 `~/bin/escrita-tooling/`; os projetos (textos, `scope.yaml`, outputs
-`pipeline/`) vivem no vault, em `~/.local/state/escrita-tooling/projetos/<Projeto>/`.
+`pipeline/`) vivem na pasta de trabalho do agente, em `~/.local/state/escrita-tooling/projetos/<Projeto>/`.
 
 
 ## Como usar

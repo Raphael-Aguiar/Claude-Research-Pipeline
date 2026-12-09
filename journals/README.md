@@ -56,7 +56,7 @@ python -m tools journals ingest-scielo-colecao
 python -m tools journals capturar-h5 --idioma pt -o data/journals/raw/h5_google_pt_AAAA-MM-DD.csv
 python -m tools journals ingest-h5 --csv data/journals/raw/h5_google_pt_AAAA-MM-DD.csv
 python -m tools journals ingest-scimago --csv <CSV SJR>   # SJR geral (opcional)
-python -m tools journals seed-from-vault           # Nota curada do vault
+python -m tools journals seed-from-vault           # Nota curada da Wiki
 python -m tools journals enrich --all              # calcula a consolidação
 python -m tools journals recalcular                # reaplica as regras a toda a base, sem rede
 python -m tools journals painel -o painel.md       # as duas réguas, base inteira
@@ -92,7 +92,7 @@ atualizar anualmente (Scimago sai em junho).
 | `snapshot.py` | Captura páginas de editora (base auditável da extração) |
 | `import_extraction.py` | Grava extrações LLM validando trecho por substring (anti-alucinação) |
 | `llm.py` | Backend Ollama opcional (re-varredura em massa local) |
-| `export_nota.py` | Regenera a Nota do vault agrupada por consolidação + APC verificada (preview) |
+| `export_nota.py` | Regenera a Nota da Wiki agrupada por consolidação + APC verificada (preview) |
 
 ## Cache e manutenção
 

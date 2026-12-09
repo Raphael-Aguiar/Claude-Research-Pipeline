@@ -1,4 +1,4 @@
-"""Regeneração da Nota de Revistas do vault com dados verificados.
+"""Regeneração da Nota de Revistas da Wiki com dados verificados.
 
 Gera o CONTEÚDO ATUALIZADO da Nota "Revistas para publicação — IA em
 saúde": mesmos periódicos curados, reagrupados pela CONSOLIDAÇÃO da Área

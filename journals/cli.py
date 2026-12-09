@@ -56,7 +56,7 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     p_seed = sub.add_parser(
-        "seed-from-vault", help="Semear base com a lista curada do vault"
+        "seed-from-vault", help="Semear base com a lista curada da Wiki"
     )
     p_seed.add_argument("--arquivo", default=str(NOTA_REVISTAS))
     p_seed.add_argument("--origem", default="nota-ia-saude")
