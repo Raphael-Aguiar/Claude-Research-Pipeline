@@ -80,6 +80,22 @@ def parse_lista_markdown(path: Path) -> list[dict]:
     return entradas
 
 
+def _similaridade(titulo: str, nome: str) -> float:
+    """Semelhança entre o título da lista e o da fonte (0-100).
+
+    Até 13/12/2026 era token_set_ratio, que dá 100 quando um título contém o
+    outro: "International Journal of Public Health" casou com o ISSN da
+    "International Journal of Environmental Research and Public Health"
+    (Qualis C), e "Digital Health" com o da "Lancet Digital Health". Agora
+    palavra a mais pesa contra (token_sort_ratio); o caso duvidoso fica
+    pendente para conferir à mão, em vez de gravar a revista errada.
+    """
+    a, b = titulo.lower().strip(), nome.lower().strip()
+    if a == b:
+        return 100.0
+    return float(fuzz.token_sort_ratio(a, b))
+
+
 def _buscar_openalex(titulo: str, email: str) -> dict | None:
     """Busca o periódico no OpenAlex /sources por título."""
     params = {"search": titulo, "per-page": 5}
@@ -92,7 +108,7 @@ def _buscar_openalex(titulo: str, email: str) -> dict | None:
     melhores = (None, 0.0)
     for src in resp.json().get("results", []):
         nome = src.get("display_name") or ""
-        sim = fuzz.token_set_ratio(titulo.lower(), nome.lower())
+        sim = _similaridade(titulo, nome)
         if sim > melhores[1]:
             melhores = (src, sim)
     src, sim = melhores
@@ -123,7 +139,7 @@ def _buscar_crossref(titulo: str, email: str) -> dict | None:
     melhores = (None, 0.0)
     for item in resp.json().get("message", {}).get("items", []):
         nome = item.get("title") or ""
-        sim = fuzz.token_set_ratio(titulo.lower(), nome.lower())
+        sim = _similaridade(titulo, nome)
         if sim > melhores[1]:
             melhores = (item, sim)
     item, sim = melhores

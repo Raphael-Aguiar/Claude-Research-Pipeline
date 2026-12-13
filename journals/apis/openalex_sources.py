@@ -4,10 +4,9 @@ Campos usados: issn_l, issn[], display_name, host_organization_name,
 country_code, homepage_url, is_oa, is_in_doaj, apc_usd (origem DOAJ),
 summary_stats (2yr_mean_citedness, h_index), works_count, topics.
 
-Sem API key (polite pool via mailto). Verificado em 2026-07-11: a API
-pública segue aceitando requisições sem key; se passar a exigir
-(anúncio de fev/2026 na lista openalex-users), adicionar
-OPENALEX_API_KEY ao .env e ao header Authorization aqui.
+Sem API key (polite pool via mailto). Desde 2026 o OpenAlex cobra a cota
+diária por chamada sem chave (US$ 0,10 por IP), mas a consulta individual
+por ISSN usada aqui sai de graça (conferido em 13/12/2026).
 """
 
 from __future__ import annotations
@@ -20,18 +19,29 @@ BASE = "https://api.openalex.org/sources"
 
 
 def buscar_source_por_issn(issn: str, email: str = "") -> dict | None:
-    """Busca o source pelo ISSN. Retorna dict normalizado ou None."""
-    params = {"filter": f"issn:{issn}", "per-page": 1}
-    if email:
-        params["mailto"] = email
-    resp = requests.get(BASE, params=params, timeout=DEFAULT_TIMEOUT)
+    """Busca o source pelo ISSN. Retorna dict normalizado ou None.
+
+    Usa a consulta individual `/sources/issn:<ISSN>`, que não gasta a cota
+    diária do OpenAlex (a consulta por filtro gasta; conferido em
+    13/12/2026: custo 0 contra US$ 0,0001 por chamada). Espera e repete no
+    erro 429.
+    """
+    import time
+
+    params = {"mailto": email} if email else {}
+    for _ in range(4):
+        resp = requests.get(f"{BASE}/issn:{issn}", params=params, timeout=DEFAULT_TIMEOUT)
+        if resp.status_code == 429:
+            time.sleep(15)
+            continue
+        break
     if resp.status_code == 404:
         return None
     resp.raise_for_status()
-    resultados = resp.json().get("results", [])
-    if not resultados:
+    dados = resp.json()
+    if not dados or not dados.get("id"):
         return None
-    return _normalizar(resultados[0])
+    return _normalizar(dados)
 
 
 def _normalizar(src: dict) -> dict:

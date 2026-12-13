@@ -139,4 +139,16 @@ areas_de_interesse:
 # O que está na base mas não é revista (repositório, servidor de preprint,
 # anais de congresso, série de relatórios): nunca entra numa recomendação.
 # Mantido pela faxina anual (faxina.py); a linha continua no banco.
-nao_sao_revistas: []
+nao_sao_revistas:
+  - "2331-8422"   # arXiv (servidor de preprint)
+  - "1556-5068"   # SSRN Electronic Journal (servidor de preprint)
+  - "1613-0073"   # CEUR Workshop Proceedings (anais)
+  - "1477-9358"   # Electronic Workshops in Computing (anais)
+  - "1530-1346"   # IEEE Symposium on Computers and Communications (anais)
+  - "1757-8981"   # IOP Conference Series: Materials Science and Engineering (anais)
+  - "2340-1079"   # INTED Proceedings (anais)
+  - "2340-1095"   # ICERI Proceedings (anais)
+  - "2340-1117"   # EDULEARN Proceedings (anais)
+  - "1815-2015"   # OECD Health Working Papers (série de relatórios)
+  - "1990-1410"   # OECD Reviews of Health Systems (série de relatórios)
+  - "1664-8714"   # Frontiers Research Topics (coletâneas de livro eletrônico)

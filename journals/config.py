@@ -22,8 +22,10 @@ SNAPSHOTS_DIR = DATA_DIR / "snapshots"  # texto de páginas de editora
 EXPORT_CSV = DATA_DIR / "periodicos_export.csv"
 
 # Nota curada na Wiki (dados-semente e destino do export)
+# Desde 13/12/2026 aponta para o Memex (a página saiu de Notas/ do Cockpit);
+# o comando roda na VPS, onde a Wiki está.
 NOTA_REVISTAS = (
-    Path.home() / "PKM" / "Notas" / "Revistas para publicação — IA em saúde.md"
+    Path.home() / "Wiki" / "Memex" / "Revistas para publicação — IA em saúde.md"
 )
 
 # TTL em dias por família de campo. Qualis não tem TTL: o 2021-2024 é o

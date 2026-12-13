@@ -74,7 +74,7 @@ def caminho_no_site(consulta: dict, quando: str | None = None) -> Path:
 
     quando = quando or date.today().isoformat()
     base = unicodedata.normalize("NFKD", titulo_curto(consulta)).encode("ascii", "ignore").decode()
-    slug = re.sub(r"[^a-z0-9]+", "-", base.lower()).strip("-")[:70].rstrip("-") or "recomendacao"
+    slug = re.sub(r"[^a-z0-9]+", "-", base.lower()).strip("-")[:50].rstrip("-") or "recomendacao"
     RELATORIOS_DIR.mkdir(parents=True, exist_ok=True)
     return RELATORIOS_DIR / f"{slug}_{quando}.md"
 

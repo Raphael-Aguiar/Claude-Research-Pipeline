@@ -188,6 +188,15 @@ def main(argv: list[str] | None = None) -> int:
     p_fu.add_argument("--de", required=True, help="Banco a fundir (só leitura)")
     p_fu.add_argument("--auditoria", required=True, help="CSV com cada decisão")
 
+    p_ro = sub.add_parser(
+        "rotina",
+        help="Rotina agendada: Scimago novo, dados vencidos e recálculo (15/01 e 15/07)",
+    )
+    p_ro.add_argument("--sem-rede", action="store_true", help="Só recalcular")
+
+    p_fx = sub.add_parser("faxina", help="Correções de dados conhecidas (idempotente)")
+    p_fx.add_argument("--ver", action="store_true", help="Só mostrar, sem gravar")
+
     sub.add_parser("status", help="Estado da base (contagens, registros vencidos)")
 
     p_exp = sub.add_parser(
@@ -422,6 +431,30 @@ def _dispatch(args) -> int:
         return enriquecer(
             conn, issns=args.issn, todos=args.all, refresh=args.refresh
         )
+
+    if args.command == "faxina":
+        from .faxina import rodar as faxinar
+
+        conn = jdb.connect()
+        jdb.init_db(conn)
+        mud = faxinar(conn, aplicar=not args.ver)
+        print("| Onde | Item | Antes | Depois | Motivo |\n|---|---|---|---|---|")
+        for m in mud:
+            print(f"| {m['onde']} | {m['item']} | {m['antes']} | {m['depois']} | {m['motivo']} |")
+        print(f"{len(mud)} itens" + (" (nada gravado)" if args.ver else ""))
+        return 0
+
+    if args.command == "rotina":
+        from datetime import datetime
+
+        from .rotina import rodar
+
+        conn = jdb.connect()
+        jdb.init_db(conn)
+        res = rodar(conn, sem_rede=args.sem_rede)
+        print(f"{datetime.now():%Y-%m-%d %H:%M} ROTINA-RADAR-QUALIS: ok "
+              + "; ".join(f"{k}={v}" for k, v in res.items()))
+        return 0
 
     if args.command == "fundir":
         from .fundir import fundir
