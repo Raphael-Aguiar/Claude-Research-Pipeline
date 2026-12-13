@@ -104,3 +104,9 @@ def test_importacao_guarda_trecho_e_aceita_url_por_campo(conn, tmp_path):
     assert row["apc_pagina_valor"] == 3090 and row["apc_pagina_moeda"] == "USD"
     assert row["apc_pagina_fonte"] == "https://r/b"
     assert row["tempo_1a_decisao_dias"] is None  # trecho que não está na página é recusado
+
+
+def test_cli_nao_sombreia_db_path():
+    """Importar DB_PATH dentro de _dispatch o torna local e quebra `recalcular` (13/12/2026)."""
+    from tools.journals import cli
+    assert "DB_PATH" not in cli._dispatch.__code__.co_varnames

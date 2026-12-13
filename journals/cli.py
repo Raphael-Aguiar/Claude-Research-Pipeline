@@ -497,7 +497,6 @@ def _dispatch(args) -> int:
 
     if args.command == "ampliar":
         from .ampliar import ampliar
-        from .config import DB_PATH
         r = ampliar(DB_PATH, tuple(args.estratos.split(",")), args.area.upper(),
                     Path(args.auditoria) if args.auditoria else None,
                     args.paralelo, args.limite)
@@ -505,7 +504,6 @@ def _dispatch(args) -> int:
         return 0
 
     if args.command == "instrucoes":
-        from .config import DB_PATH
         from .instrucoes import localizar_e_capturar, montar_trechos
         res = localizar_e_capturar(DB_PATH, args.issn or None,
                                    so_interesse=not args.todas_as_areas,
