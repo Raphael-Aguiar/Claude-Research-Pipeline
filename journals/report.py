@@ -56,6 +56,40 @@ def _consol_curto(f: dict) -> str:
     return texto
 
 
+def titulo_curto(consulta: dict) -> str:
+    """Título da recomendação: `titulo` do perfil ou as primeiras palavras do tema."""
+    if consulta.get("titulo"):
+        return consulta["titulo"].strip()
+    palavras = (consulta.get("tema") or "Recomendação sem tema").split()
+    curto = " ".join(palavras[:12])
+    return curto.rstrip(".,;:") + ("…" if len(palavras) > 12 else "")
+
+
+def caminho_no_site(consulta: dict, quando: str | None = None) -> Path:
+    """Arquivo da recomendação na pasta que o site lê (um por tema e dia)."""
+    import re
+    import unicodedata
+
+    from .config import RELATORIOS_DIR
+
+    quando = quando or date.today().isoformat()
+    base = unicodedata.normalize("NFKD", titulo_curto(consulta)).encode("ascii", "ignore").decode()
+    slug = re.sub(r"[^a-z0-9]+", "-", base.lower()).strip("-")[:70].rstrip("-") or "recomendacao"
+    RELATORIOS_DIR.mkdir(parents=True, exist_ok=True)
+    return RELATORIOS_DIR / f"{slug}_{quando}.md"
+
+
+def gravar_no_site(dados: dict, julgamento: dict | None = None) -> Path:
+    """Toda recomendação fica no site (melhoria 5 da revisão de 07/12/2026).
+
+    O `recommend` grava a versão sem julgamento; o `report` com julgamento
+    sobrescreve o mesmo arquivo. Só grava no lugar do banco (a VPS).
+    """
+    destino = Path(dados.get("relatorio_site") or caminho_no_site(dados.get("consulta", {})))
+    destino.write_text(montar_relatorio(dados, julgamento), encoding="utf-8")
+    return destino
+
+
 def gerar_relatorio(
     finalistas_path: Path,
     julgamento_path: Path | None,
@@ -66,11 +100,22 @@ def gerar_relatorio(
         json.loads(julgamento_path.read_text(encoding="utf-8"))
         if julgamento_path else None
     )
+    texto = montar_relatorio(dados, julgamento)
+    output.write_text(texto, encoding="utf-8")
+    print(f"Relatório: {output}")
+    from .remoto import precisa_encaminhar
+    if not precisa_encaminhar() and not __import__("os").environ.get("RADAR_QUALIS_DB"):
+        print(f"No site: {gravar_no_site(dados, julgamento)}")
+    return 0
+
+
+def montar_relatorio(dados: dict, julgamento: dict | None) -> str:
     linhas: list[str] = []
     consulta = dados.get("consulta", {})
+    quando = dados.get("gerado_em") or date.today().isoformat()
 
     linhas += [
-        f"# Radar Qualis — recomendação de periódicos de {date.today().isoformat()}",
+        f"# {titulo_curto(consulta)} — periódicos sugeridos pelo Radar Qualis ({quando})",
         "",
         f"**Tema**: {consulta.get('tema', '—')}",
     ]
@@ -127,9 +172,11 @@ def gerar_relatorio(
             linhas.append(f"- **{e['titulo']}** — {e['razao']}")
         linhas.append("")
 
-    output.write_text("\n".join(linhas), encoding="utf-8")
-    print(f"Relatório: {output}")
-    return 0
+    if not julgamento:
+        linhas += ["> Sem julgamento do modelo: a ordem é a do pré-score (tema, "
+                   "consolidação, taxa, acesso aberto, idioma). A escolha final "
+                   "vem no relatório com julgamento, que substitui este.", ""]
+    return "\n".join(linhas)
 
 
 def _ficha(f: dict) -> list[str]:

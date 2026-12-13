@@ -8,6 +8,7 @@ julgamento (F3), nunca este número.
 from __future__ import annotations
 
 import json
+import math
 import sqlite3
 from collections import Counter
 from pathlib import Path
@@ -30,11 +31,74 @@ _STOPWORDS = {
 
 def _tokens(texto: str) -> set[str]:
     return {
-        t for t in "".join(
+        _raiz(t) for t in "".join(
             c.lower() if c.isalnum() else " " for c in texto
         ).split()
         if len(t) > 2 and t not in _STOPWORDS
     }
+
+
+def _raiz(t: str) -> str:
+    """Plural inglês simples: 'services' e 'service' contam igual."""
+    if len(t) > 4 and t.endswith("ies"):
+        return t[:-3] + "y"
+    if len(t) > 3 and t.endswith("s") and not t.endswith("ss"):
+        return t[:-1]
+    return t
+
+
+def aderencia_topicos(consulta: dict, topicos_json: str | None) -> float:
+    """Quanto os tópicos do OpenAlex da revista cobrem as palavras-chave (0-1).
+
+    Para cada palavra-chave (em inglês), a melhor fração dos seus termos
+    que um mesmo tópico da revista contém; a aderência é a média. Sem
+    palavras-chave, usa os termos do tema. Sem tópicos, zero.
+    """
+    if not topicos_json:
+        return 0.0
+    topicos = [_tokens(t) for t in json.loads(topicos_json) if t]
+    if not topicos:
+        return 0.0
+    chaves = [_tokens(k) for k in (consulta.get("keywords_en") or [])]
+    chaves = [k for k in chaves if k]
+    if not chaves:
+        termos = _tokens(consulta.get("tema") or "")
+        if not termos:
+            return 0.0
+        todos = set().union(*topicos)
+        return len(termos & todos) / len(termos)
+    soma = 0.0
+    for k in chaves:
+        soma += max(len(k & t) / len(k) for t in topicos)
+    return soma / len(chaves)
+
+
+IDIOMAS_PT = {"pt", "por", "pt-br", "portugues", "português", "portuguese"}
+
+
+def manuscrito_em_portugues(consulta: dict) -> bool:
+    return (consulta.get("idioma_manuscrito") or "").strip().lower() in IDIOMAS_PT
+
+
+def publica_em_portugues(conn: sqlite3.Connection, row) -> bool:
+    """Revista que aceita português: coleção SciELO Brasil ou idioma POR na Scopus.
+
+    A coleção SciELO Saúde Pública sozinha não basta: tem revistas da
+    Espanha, do Peru, do México e de Cuba, que publicam em espanhol.
+    """
+    if "scl" in json.loads(row["scielo_colecoes"] or "[]"):
+        return True
+    issns = json.loads(row["issns"] or "[]") or [row["issn_l"]]
+    marcas = ",".join("?" * len(issns))
+    return conn.execute(
+        f"SELECT 1 FROM scopus_fontes WHERE (issn IN ({marcas}) OR par IN ({marcas}))"
+        " AND idiomas LIKE '%POR%' LIMIT 1", [*issns, *issns],
+    ).fetchone() is not None
+
+
+def nao_e_revista(cfg: dict, issn_l: str) -> bool:
+    """Repositório, servidor de preprint, anais ou série de relatórios."""
+    return issn_l in set(cfg.get("nao_sao_revistas") or [])
 
 
 def ranquear(
@@ -57,10 +121,7 @@ def ranquear(
     pesos = cfg["pesos"]
     soma_pesos = sum(pesos.values())
     max_freq = max(frequencia.values()) if frequencia else 1
-    tokens_consulta = _tokens(
-        " ".join([consulta.get("tema") or "",
-                  *(consulta.get("keywords_en") or [])])
-    )
+    em_pt = manuscrito_em_portugues(consulta)
 
     finalistas = []
     excluidos = []
@@ -75,6 +136,13 @@ def ranquear(
             )
             continue
 
+        if nao_e_revista(cfg, issn_l):
+            excluidos.append(
+                {"issn_l": issn_l, "titulo": row["titulo"] or issn_l,
+                 "razao": "não é revista (repositório, preprint ou anais)"}
+            )
+            continue
+
         flags: list[str] = []
         comp: dict[str, float] = {}
 
@@ -84,24 +152,25 @@ def ranquear(
         # permanece, então o periódico entra ranqueado e sinalizado.
         comp["consolidacao"] = _valor_consolidacao(row, cfg, flags)
 
-        # Fit temático determinístico (proxy — julgamento real é do LLM):
-        # frequência na busca + sobreposição consulta×tópicos OpenAlex +
-        # bônus de curadoria e de categoria de saúde de interesse.
-        freq_norm = frequencia.get(issn_l, 0) / max_freq
-        overlap = 0.0
-        if tokens_consulta and row["topicos"]:
-            tokens_topicos = _tokens(" ".join(json.loads(row["topicos"])))
-            overlap = len(tokens_consulta & tokens_topicos) / len(tokens_consulta)
-        bonus_curado = 0.3 if issn_l in curados else 0.0
-        bonus_cat = 0.0
-        cats_saude = {
-            c["categoria"] for c in json.loads(row["porta_a_categorias"] or "[]")
-        }
-        if cats_saude & {c.strip() for c in cfg.get("categorias_fit_interesse", [])}:
-            bonus_cat = 0.15
-        comp["fit_tematico"] = min(
-            1.0, 0.5 * freq_norm + 0.5 * overlap + bonus_curado + bonus_cat
-        )
+        # Aderência ao tema (desde 13/12/2026, melhoria 1 da revisão de
+        # 07/12/2026): metade pela frequência na busca deste tema (escala
+        # logarítmica, para uma revista enorme não engolir as outras) e
+        # metade pelos tópicos do OpenAlex que cobrem as palavras-chave.
+        # Sem bônus fixo de lista de curadoria nem de categoria: antes eles
+        # valiam mais que a busca e as mesmas revistas lideravam qualquer tema.
+        freq = frequencia.get(issn_l, 0)
+        freq_norm = math.log1p(freq) / math.log1p(max_freq) if max_freq else 0.0
+        aderencia = aderencia_topicos(consulta, row["topicos"])
+        comp["fit_tematico"] = round(0.5 * freq_norm + 0.5 * aderencia, 4)
+        if issn_l in curados:
+            flags.append("está numa lista de curadoria sua")
+
+        # Idioma: manuscrito em português pesa a favor de quem publica em
+        # português (sem custo de tradução). Manuscrito em outra língua: neutro.
+        if em_pt:
+            comp["idioma"] = 1.0 if publica_em_portugues(conn, row) else 0.4
+        else:
+            comp["idioma"] = 1.0
 
         # APC (acessibilidade)
         if row["apc_usd"] is not None:

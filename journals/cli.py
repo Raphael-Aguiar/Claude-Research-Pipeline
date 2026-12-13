@@ -11,6 +11,10 @@ from . import db as jdb
 
 
 def main(argv: list[str] | None = None) -> int:
+    from .remoto import encaminhar, precisa_encaminhar
+
+    if precisa_encaminhar():
+        return encaminhar(list(sys.argv[1:] if argv is None else argv))
     parser = argparse.ArgumentParser(
         prog="python -m tools journals",
         description="Radar Qualis — recomenda periódicos para submissão (Área 22)",
@@ -162,7 +166,7 @@ def main(argv: list[str] | None = None) -> int:
         "exportar-indice",
         help="Gravar o veredito de todos os periódicos conhecidos (busca do site)",
     )
-    p_ix.add_argument("--output", "-o", default=str(DATA_DIR / "indice_checagem.json"))
+    p_ix.add_argument("--output", "-o", default=str(DB_PATH.parent / "indice_checagem.json"))
 
     sub.add_parser(
         "recalcular",
@@ -177,6 +181,12 @@ def main(argv: list[str] | None = None) -> int:
     p_pn.add_argument("--json", help="Também gravar os dados em JSON")
     p_pn.add_argument("--todas-as-areas", action="store_true",
                       help="Incluir revistas fora das áreas de interesse")
+
+    p_fu = sub.add_parser(
+        "fundir", help="Fundir outro banco neste, campo a campo, sem perder dado"
+    )
+    p_fu.add_argument("--de", required=True, help="Banco a fundir (só leitura)")
+    p_fu.add_argument("--auditoria", required=True, help="CSV com cada decisão")
 
     sub.add_parser("status", help="Estado da base (contagens, registros vencidos)")
 
@@ -369,7 +379,7 @@ def _dispatch(args) -> int:
         print(f"Áreas de interesse: {area['dentro']} dentro, {area['fora']} fora")
         from .checar import exportar_indice
 
-        stats = exportar_indice(conn, DATA_DIR / "indice_checagem.json")
+        stats = exportar_indice(conn, DB_PATH.parent / "indice_checagem.json")
         print(f"Índice da checagem: {stats['periodicos']:,} periódicos "
               f"({stats['bytes']:,} bytes em data/journals/indice_checagem.json)")
         return 0
@@ -412,6 +422,17 @@ def _dispatch(args) -> int:
         return enriquecer(
             conn, issns=args.issn, todos=args.all, refresh=args.refresh
         )
+
+    if args.command == "fundir":
+        from .fundir import fundir
+
+        conn = jdb.connect()
+        jdb.init_db(conn)
+        stats = fundir(conn, Path(args.de), Path(args.auditoria))
+        for k, v in stats.items():
+            print(f"{k}: {v}")
+        print("Rode `recalcular` em seguida.")
+        return 0
 
     if args.command == "recommend":
         from .candidates import recomendar

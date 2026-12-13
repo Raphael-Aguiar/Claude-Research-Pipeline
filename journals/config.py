@@ -2,13 +2,21 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 TOOLS_DIR = Path(__file__).resolve().parent.parent  # tools/
 REPO_DIR = TOOLS_DIR.parent                          # ~/bin/escrita-tooling
 
 DATA_DIR = REPO_DIR / "data" / "journals"
-DB_PATH = DATA_DIR / "periodicos.db"
+# Um banco só (desde 13/12/2026): o da VPS, que o site radar.sus.wiki.br lê.
+# Em outra máquina o comando se encaminha sozinho para a VPS (cli.py).
+# RADAR_QUALIS_DB aponta para outro arquivo (testes, cópia de trabalho).
+DB_PATH = Path(os.environ.get("RADAR_QUALIS_DB") or DATA_DIR / "periodicos.db")
+HOST_DO_BANCO = "sus"            # hostname da VPS
+SSH_DO_BANCO = "hostinger"       # alias ssh da VPS nas outras máquinas
+REPO_NA_VPS = "~/bin/escrita-tooling"
+RELATORIOS_DIR = DATA_DIR / "relatorios"   # o site lista cada recomendação daqui
 RAW_DIR = DATA_DIR / "raw"            # planilhas baixadas (Qualis, SJR)
 SNAPSHOTS_DIR = DATA_DIR / "snapshots"  # texto de páginas de editora
 EXPORT_CSV = DATA_DIR / "periodicos_export.csv"

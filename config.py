@@ -80,7 +80,7 @@ def get_api_config() -> dict[str, str]:
     file_env = load_env()
     keys = [
         "NCBI_EMAIL", "NCBI_API_KEY",
-        "OPENALEX_EMAIL",
+        "OPENALEX_EMAIL", "OPENALEX_API_KEY",
         "CROSSREF_EMAIL",
         "UNPAYWALL_EMAIL",
         "SEMANTIC_SCHOLAR_API_KEY",

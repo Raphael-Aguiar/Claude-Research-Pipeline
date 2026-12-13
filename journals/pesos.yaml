@@ -13,12 +13,24 @@
 # Editável a qualquer momento; a soma não precisa ser 1 (é normalizada).
 
 pesos:
-  consolidacao: 0.40      # veredito da Área 22 (eixo dominante)
-  fit_tematico: 0.25      # aderência (busca OpenAlex + tópicos + curadoria)
-  apc: 0.12               # acessibilidade financeira (APC menor = melhor)
-  oa: 0.08                # open access
-  seletividade: 0.08      # proxy: 2yr mean citedness (OpenAlex)
-  indexacao: 0.07         # MEDLINE
+  consolidacao: 0.35      # veredito da Área 22
+  fit_tematico: 0.40      # aderência ao tema (busca OpenAlex + tópicos), desde 13/12/2026
+  apc: 0.10               # acessibilidade financeira (APC menor = melhor)
+  oa: 0.05                # open access
+  seletividade: 0.05      # proxy: 2yr mean citedness (OpenAlex)
+  indexacao: 0.05         # MEDLINE
+  idioma: 0.10            # manuscrito em português: revista que publica em português (desde 13/12/2026)
+
+# Seleção pelo tema (melhoria 1 da revisão de 07/12/2026, feita em
+# 13/12/2026). Da base só concorrem as revistas cuja aderência dos tópicos
+# do OpenAlex às palavras-chave chega a este mínimo; as que a busca do tema
+# achou concorrem sempre. Ver aderencia_topicos() em rank.py.
+tema:
+  aderencia_minima: 0.4
+  # Manuscrito em português: as revistas gerais da Saúde Coletiva brasileira
+  # (coleção SciELO Saúde Pública) concorrem sempre, como as revistas gerais
+  # que a busca acha; o tema decide a posição delas.
+  revistas_gerais_pt: true
 
 # Valor do componente de consolidação por veredito (escala 0-1). As regras
 # estão em consolidacao.py (REGRAS_VERSAO). Nada é excluído: a revista não
@@ -49,9 +61,9 @@ pontos_credenciamento:
 # Teto de APC para normalização (USD). APC >= teto → componente 0.
 apc_teto_usd: 5000
 
-# Categorias Scopus de interesse temático do usuário (Saúde Coletiva ×
-# Educação × Tecnologia/IA) — bônus de fit quando o periódico tem uma
-# dessas categorias de saúde. Espelha os blocos do briefing de 2026-07-14.
+# Categorias Scopus de interesse temático (Saúde Coletiva × Educação ×
+# Tecnologia/IA), dos blocos do briefing de 2026-07-14. Até 13/12/2026 davam
+# bônus fixo de aderência; hoje não entram no pré-score (só referência).
 categorias_fit_interesse:
   - "Public Health, Environmental and Occupational Health"
   - "Epidemiology"
@@ -123,3 +135,8 @@ areas_de_interesse:
   sempre: []                # ISSN-L que entra sempre
   nunca: []                 # ISSN-L que fica sempre de fora
 
+
+# O que está na base mas não é revista (repositório, servidor de preprint,
+# anais de congresso, série de relatórios): nunca entra numa recomendação.
+# Mantido pela faxina anual (faxina.py); a linha continua no banco.
+nao_sao_revistas: []
