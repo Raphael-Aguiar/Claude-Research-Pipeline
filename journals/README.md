@@ -98,9 +98,26 @@ atualizar anualmente (Scimago sai em junho).
 
 O banco é o cache: cada família de campos tem TTL (Qualis ∞; métricas
 365d; DOAJ/APC 180d; snapshots 180d). `enrich` nunca reconsulta dado
-fresco. Scimago: re-ingerir em junho. O banco `periodicos.db` é a fonte
-única (gitignored, regenerável pelo bootstrap); em `data/journals/` versiona-se
-só as listas de curadoria em markdown (`raw/*.md`).
+fresco. O banco `periodicos.db` é a fonte única (gitignored, regenerável
+pelo bootstrap); em `data/journals/` versiona-se só as listas de curadoria
+em markdown (`raw/*.md`).
+
+**Desde 13/12/2026 (melhorias 1, 5 e 6 da revisão de 07/12/2026):**
+
+- **Um banco só, na VPS** (o que o site radar.sus.wiki.br lê). Em outra
+  máquina, `python -m tools journals ...` se encaminha sozinho para a VPS
+  (`remoto.py`): copia os arquivos de entrada, roda lá e traz os de saída.
+  `RADAR_QUALIS_DB=<arquivo>` aponta para uma cópia de trabalho (testes) e
+  desliga o encaminhamento. `fundir --de <outro.db> --auditoria <csv>` junta
+  bancos campo a campo, sem perder dado.
+- **Toda recomendação no site:** `recommend` grava em `data/journals/relatorios/`
+  e `report` com julgamento sobrescreve o mesmo arquivo.
+- **Busca pelo tema:** palavras-chave em pares no OpenAlex (só revistas,
+  desde 2016); concorrem as revistas achadas e as da base cujos tópicos cobrem
+  as palavras-chave; sem bônus fixo de curadoria (`rank.aderencia_topicos`).
+- **Rotina:** `rotina` (cron da VPS, 15/01 e 15/07) carrega a edição nova do
+  Scimago (parquet do sjrdata), renova os dados vencidos e recalcula;
+  `faxina` reaplica as correções de dados conhecidas.
 
 ## Fontes de dados
 
