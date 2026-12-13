@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -196,6 +197,44 @@ def main(argv: list[str] | None = None) -> int:
 
     p_fx = sub.add_parser("faxina", help="Correções de dados conhecidas (idempotente)")
     p_fx.add_argument("--ver", action="store_true", help="Só mostrar, sem gravar")
+
+    p_am = sub.add_parser(
+        "ampliar",
+        help="Carregar as revistas do Qualis 2021-2024 de uma área (padrão: Saúde Coletiva, A1 a B1)",
+    )
+    p_am.add_argument("--estratos", default="A1,A2,A3,A4,B1")
+    p_am.add_argument("--area", default="SAÚDE COLETIVA")
+    p_am.add_argument("--auditoria", help="CSV com a decisão de cada revista")
+    p_am.add_argument("--paralelo", type=int, default=6)
+    p_am.add_argument("--limite", type=int)
+
+    p_in = sub.add_parser(
+        "instrucoes",
+        help="Ler a página de instruções aos autores (taxa, prazo, tipos de artigo)",
+    )
+    p_in.add_argument("--issn", action="append", default=[])
+    p_in.add_argument("--todas-as-areas", action="store_true")
+    p_in.add_argument("--refazer", action="store_true", help="Reler as já tentadas")
+    p_in.add_argument("--refazer-nao-lidas", action="store_true",
+                      help="Tentar de novo as não lidas (menos SAGE e Taylor & Francis)")
+    p_in.add_argument("--paralelo", type=int, default=16)
+    p_in.add_argument("--trechos", help="Pasta onde gravar os trechos para a extração")
+
+    p_mq = sub.add_parser(
+        "melhor-qualis",
+        help='Consulta "melhor Qualis que aceita este tipo de artigo"',
+    )
+    p_mq.add_argument("--tipo", required=True,
+                      help="original, revisao, revisao-sistematica, relato-de-experiencia, "
+                           "relato-de-caso, comunicacao-breve, ensaio-debate, protocolo, "
+                           "metodologico, carta, resenha")
+    p_mq.add_argument("--palavras", help="Palavras-chave em inglês, separadas por vírgula")
+    p_mq.add_argument("--so-consolidadas", action="store_true")
+    p_mq.add_argument("--estrato-minimo", default="B1")
+    p_mq.add_argument("--todas-as-areas", action="store_true")
+    p_mq.add_argument("--top", type=int, default=25)
+    p_mq.add_argument("--output", "-o", help="Markdown de saída")
+    p_mq.add_argument("--json", help="JSON de saída")
 
     sub.add_parser("status", help="Estado da base (contagens, registros vencidos)")
 
@@ -454,6 +493,47 @@ def _dispatch(args) -> int:
         res = rodar(conn, sem_rede=args.sem_rede)
         print(f"{datetime.now():%Y-%m-%d %H:%M} ROTINA-RADAR-QUALIS: ok "
               + "; ".join(f"{k}={v}" for k, v in res.items()))
+        return 0
+
+    if args.command == "ampliar":
+        from .ampliar import ampliar
+        from .config import DB_PATH
+        r = ampliar(DB_PATH, tuple(args.estratos.split(",")), args.area.upper(),
+                    Path(args.auditoria) if args.auditoria else None,
+                    args.paralelo, args.limite)
+        print(json.dumps(r, ensure_ascii=False))
+        return 0
+
+    if args.command == "instrucoes":
+        from .config import DB_PATH
+        from .instrucoes import localizar_e_capturar, montar_trechos
+        res = localizar_e_capturar(DB_PATH, args.issn or None,
+                                   so_interesse=not args.todas_as_areas,
+                                   paralelo=args.paralelo, refazer=args.refazer,
+                                   refazer_nao_lidas=args.refazer_nao_lidas)
+        from collections import Counter
+        cont = Counter(r["status"].split(" (")[0] for r in res)
+        for k, v in cont.most_common():
+            print(f"  {v:4d}  {k}")
+        if args.trechos:
+            n = montar_trechos(DB_PATH, Path(args.trechos))
+            print(f"Trechos gravados: {n} revistas em {args.trechos}")
+        return 0
+
+    if args.command == "melhor-qualis":
+        from .melhor_qualis import consultar, em_markdown
+        conn = jdb.connect()
+        jdb.init_db(conn)
+        r = consultar(conn, args.tipo,
+                      [p.strip() for p in args.palavras.split(",")] if args.palavras else None,
+                      args.todas_as_areas, args.so_consolidadas, args.estrato_minimo, args.top)
+        md = em_markdown(r)
+        if args.output:
+            Path(args.output).write_text(md, encoding="utf-8")
+        if args.json:
+            Path(args.json).write_text(json.dumps(r, ensure_ascii=False, indent=1), encoding="utf-8")
+        if not args.output:
+            print(md)
         return 0
 
     if args.command == "fundir":

@@ -35,11 +35,15 @@ for _col in ("qualis_estrato", "qualis_fonte", "qualis_areas"):
     FAMILIA[_col] = "qualis_verificado_em"
 for _col in ("escopo_resumo", "escopo_fonte"):
     FAMILIA[_col] = "escopo_verificado_em"
-for _col in ("tempo_1a_decisao_dias", "tempo_fonte"):
+for _col in ("instrucoes_status", "instrucoes_url"):
+    FAMILIA[_col] = "instrucoes_verificado_em"
+for _col in ("apc_pagina_valor", "apc_pagina_moeda", "apc_pagina_trecho", "apc_pagina_fonte"):
+    FAMILIA[_col] = "apc_pagina_verificado_em"
+for _col in ("tempo_1a_decisao_dias", "tempo_fonte", "tempo_trecho"):
     FAMILIA[_col] = "tempo_verificado_em"
-for _col in ("taxa_aceite_pct", "taxa_fonte"):
+for _col in ("taxa_aceite_pct", "taxa_fonte", "taxa_trecho"):
     FAMILIA[_col] = "taxa_verificado_em"
-for _col in ("tipos_artigo", "tipos_fonte"):
+for _col in ("tipos_artigo", "tipos_fonte", "tipos_trecho"):
     FAMILIA[_col] = "tipos_verificado_em"
 
 

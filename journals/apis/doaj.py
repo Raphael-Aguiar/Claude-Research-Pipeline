@@ -20,10 +20,16 @@ def buscar_journal_por_issn(issn: str) -> dict | None:
     None significa "não está no DOAJ" — informação válida em si
     (in_doaj=False), distinta de erro de rede (exceção propaga).
     """
-    resp = requests.get(
-        f"{BASE}/issn:%22{issn}%22", timeout=DEFAULT_TIMEOUT,
-        headers={"Accept": "application/json"},
-    )
+    import time
+
+    for tentativa in range(6):  # em lote, espera e repete no 429
+        resp = requests.get(
+            f"{BASE}/issn:%22{issn}%22", timeout=DEFAULT_TIMEOUT,
+            headers={"Accept": "application/json"},
+        )
+        if resp.status_code != 429:
+            break
+        time.sleep(2 + 2 * tentativa)
     resp.raise_for_status()
     resultados = resp.json().get("results", [])
     if not resultados:

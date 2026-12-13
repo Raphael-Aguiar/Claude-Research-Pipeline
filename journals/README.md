@@ -41,6 +41,7 @@ python -m tools journals checar "nome ou ISSN"     # status de qualquer revista,
 python -m tools journals status                    # estado da base
 python -m tools journals recommend --tema "..." -o finalistas.json
 python -m tools journals report --finalistas finalistas.json -o rel.md
+python -m tools journals melhor-qualis --tipo relato-de-experiencia -o escada.md
 ```
 
 Bootstrap (base vazia):
@@ -90,6 +91,9 @@ atualizar anualmente (Scimago sai em junho).
 | `rank.py` | Ranqueia pelo veredito de consolidação (eixo dominante) + fit + APC (`pesos.yaml`); nada é excluído por não-consolidação |
 | `report.py` | Relatório Markdown com veredito, motivo e pendências; Qualis 2021-2024 e pontos como segunda régua |
 | `snapshot.py` | Captura páginas de editora (base auditável da extração) |
+| `instrucoes.py` | Comando `instrucoes`: acha e guarda a página de instruções aos autores (SciELO, DOAJ, padrões de editora, link da página inicial); estado da leitura em `instrucoes_status`; `montar_trechos` corta os trechos para a extração (`extracao_instrucoes.md`) |
+| `ampliar.py` | Comando `ampliar`: carrega as revistas do Qualis 2021-2024 de uma área (padrão Saúde Coletiva, A1 a B1) que ainda não estão na base, só as das áreas de interesse, com CSV de auditoria |
+| `melhor_qualis.py` | Comando `melhor-qualis --tipo ...`: melhor Qualis que aceita o tipo de artigo, com veredito, quartil, SJR, h5, taxa, prazo e o trecho literal da página |
 | `import_extraction.py` | Grava extrações LLM validando trecho por substring (anti-alucinação) |
 | `llm.py` | Backend Ollama opcional (re-varredura em massa local) |
 | `export_nota.py` | Regenera a Nota da Wiki agrupada por consolidação + APC verificada (preview) |

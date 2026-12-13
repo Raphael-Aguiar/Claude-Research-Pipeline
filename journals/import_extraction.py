@@ -39,7 +39,14 @@ CAMPOS = {
                         "taxa_fonte", "taxa_verificado_em"),
     "tipos_artigo": ("tipos_trecho", "tipos_artigo",
                      "tipos_fonte", "tipos_verificado_em"),
+    # Taxa de publicação lida na página da revista (13/12/2026); a do DOAJ
+    # continua em apc_valor. Moeda vai junto em apc_moeda_pagina.
+    "apc_valor_pagina": ("apc_trecho", "apc_pagina_valor",
+                         "apc_pagina_fonte", "apc_pagina_verificado_em"),
 }
+# Coluna onde o trecho literal fica guardado (desde 13/12/2026).
+COLUNA_TRECHO = {"tempo_1a_decisao_dias": "tempo_trecho", "taxa_aceite_pct": "taxa_trecho",
+                 "tipos_artigo": "tipos_trecho", "apc_valor_pagina": "apc_pagina_trecho"}
 
 
 def _normalizar_espacos(texto: str) -> str:
@@ -60,24 +67,30 @@ def importar(conn: sqlite3.Connection, arquivo: Path) -> int:
             print(f"  ✗ {issn_l}: periódico não está na base — registro inteiro rejeitado")
             rejeitados += 1
             continue
-        snap = conn.execute(
-            "SELECT texto_path FROM snapshots WHERE issn_l = ? AND url = ?",
-            (row["issn_l"], url),
-        ).fetchone()
-        if snap is None or not Path(snap["texto_path"]).exists():
-            print(f"  ✗ {issn_l}: sem snapshot para {url} — registro rejeitado")
+        # Todas as páginas guardadas da revista; cada campo pode citar a sua
+        # (`<campo>_url`), senão vale `url`.
+        textos = {
+            s["url"]: _normalizar_espacos(Path(s["texto_path"]).read_text(encoding="utf-8"))
+            for s in conn.execute(
+                "SELECT url, texto_path FROM snapshots WHERE issn_l = ?", (row["issn_l"],))
+            if Path(s["texto_path"]).exists()
+        }
+        if not textos:
+            print(f"  ✗ {issn_l}: sem snapshot — registro rejeitado")
             rejeitados += 1
             continue
-        texto_snapshot = _normalizar_espacos(
-            Path(snap["texto_path"]).read_text(encoding="utf-8")
-        )
 
         for campo, (chave_trecho, col_valor, col_fonte, col_data) in CAMPOS.items():
             valor = reg.get(campo)
             trecho = reg.get(chave_trecho)
-            if valor is None:
+            if valor is None or valor == []:
                 nulos += 1
                 continue
+            url = reg.get(f"{campo}_url") or reg.get("url")
+            if url not in textos:
+                alvo = _normalizar_espacos(trecho or "")
+                url = next((u for u, t in textos.items() if alvo and alvo in t), url)
+            texto_snapshot = textos.get(url, "")
             if not trecho or _normalizar_espacos(trecho) not in texto_snapshot:
                 print(
                     f"  ✗ {issn_l}.{campo}: trecho citado NÃO consta do "
@@ -89,16 +102,22 @@ def importar(conn: sqlite3.Connection, arquivo: Path) -> int:
                 valor_gravar = json.dumps(valor, ensure_ascii=False)
             else:
                 valor_gravar = valor
+            extras = {COLUNA_TRECHO[campo]: " ".join(trecho.split())}
+            if campo == "apc_valor_pagina":
+                # taxa zero não tem moeda (evita guardar moeda suposta)
+                extras["apc_pagina_moeda"] = reg.get("apc_moeda_pagina") if valor else None
             upsert_periodico(
                 conn, row["issn_l"], **{
                     col_valor: valor_gravar,
                     col_fonte: url,
                     col_data: hoje_iso(),
+                    **extras,
                 },
             )
             print(f"  ✓ {issn_l}.{campo} = {valor!r} (fonte: {url})")
             aceitos += 1
 
+    conn.commit()
     print(
         f"\nImportação: {aceitos} campos aceitos, {rejeitados} rejeitados, "
         f"{nulos} nulos (dado ausente na página — ok)"

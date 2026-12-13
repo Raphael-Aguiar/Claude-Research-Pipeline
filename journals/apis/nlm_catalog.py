@@ -26,7 +26,14 @@ def medline_indexado(
         params["email"] = email
     if api_key:
         params["api_key"] = api_key
-    resp = requests.get(ESEARCH, params=params, timeout=DEFAULT_TIMEOUT)
+    import time
+
+    # Sem chave, o NCBI aceita 3 chamadas por segundo; em lote, espera e repete no 429.
+    for tentativa in range(6):
+        resp = requests.get(ESEARCH, params=params, timeout=DEFAULT_TIMEOUT)
+        if resp.status_code != 429:
+            break
+        time.sleep(1 + tentativa)
     resp.raise_for_status()
     try:
         count = int(resp.json()["esearchresult"]["count"])

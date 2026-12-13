@@ -220,6 +220,18 @@ _COLUNAS_NOVAS = {
     # Filtro por área de interesse (interesse.py; pedido de 07/12/2026)
     "area_interesse": "INTEGER",    # 1 = dialoga com as áreas de Raphael
     "area_motivo": "TEXT",
+    # Página de instruções aos autores (instrucoes.py; melhoria 3, 13/12/2026)
+    "instrucoes_status": "TEXT",    # lida | "não lida: <motivo>"
+    "instrucoes_url": "TEXT",       # páginas lidas, separadas por espaço
+    "instrucoes_verificado_em": "TEXT",
+    "tempo_trecho": "TEXT",         # trecho literal que sustenta o prazo
+    "taxa_trecho": "TEXT",          # idem, taxa de aceite
+    "tipos_trecho": "TEXT",         # idem, tipos de artigo
+    "apc_pagina_valor": "REAL",     # taxa de publicação lida na página da revista
+    "apc_pagina_moeda": "TEXT",
+    "apc_pagina_trecho": "TEXT",
+    "apc_pagina_fonte": "TEXT",
+    "apc_pagina_verificado_em": "TEXT",
 }
 
 _ISSN_RE = re.compile(r"^[0-9]{4}-?[0-9]{3}[0-9Xx]$")
