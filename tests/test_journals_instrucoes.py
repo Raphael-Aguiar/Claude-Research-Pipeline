@@ -110,3 +110,11 @@ def test_cli_nao_sombreia_db_path():
     """Importar DB_PATH dentro de _dispatch o torna local e quebra `recalcular` (13/12/2026)."""
     from tools.journals import cli
     assert "DB_PATH" not in cli._dispatch.__code__.co_varnames
+
+
+def test_motivo_legivel():
+    from tools.journals.instrucoes import legivel
+    assert legivel("não lida: página inicial — bloqueio: HTTP 200 (Client Challenge)").endswith("(desafio anti-robô)")
+    assert "404" in legivel("não lida: página inicial — falha: HTTP 404")
+    assert legivel("não lida: página inicial — falha: ConnectTimeout") == "não lida: o site da revista não respondeu"
+    assert legivel("lida") == "lida"

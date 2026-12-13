@@ -227,6 +227,24 @@ def _sem_fragmento(u: str | None) -> str | None:
     return u.split("#")[0] if u else u
 
 
+def legivel(status: str) -> str:
+    """Motivo da não leitura em português claro (aparece no site)."""
+    if status == "lida" or not status.startswith("não lida"):
+        return status
+    if "SAGE" in status or "Taylor" in status or "sem endereço" in status \
+            or "não encontrada" in status or "acrônimo" in status:
+        return status
+    if "bloque" in status:
+        if re.search(r"challenge|just a moment|attention|robot|human", status, re.I):
+            return "não lida: a editora bloqueia leitura automática (desafio anti-robô)"
+        return "não lida: a editora bloqueia leitura automática (acesso recusado)"
+    if "HTTP 404" in status or "HTTP 410" in status:
+        return "não lida: o endereço da revista não existe mais (erro 404)"
+    if re.search(r"HTTP 5\d\d|HTTP 4\d\d", status):
+        return "não lida: o site da revista respondeu com erro"
+    return "não lida: o site da revista não respondeu"
+
+
 def _gravar_snapshot(conn_lock, db_path, issn_l: str, url: str, texto: str) -> None:
     slug = re.sub(r"[^a-z0-9]+", "-", url.lower())[:90].strip("-")
     destino = SNAPSHOTS_DIR / f"{issn_l}__{slug}.txt"
@@ -333,7 +351,7 @@ def localizar_e_capturar(db_path: Path, issns: list[str] | None = None,
             with conn_lock:
                 c = sqlite3.connect(str(db_path), timeout=120)
                 c.row_factory = sqlite3.Row
-                upsert_periodico(c, r["issn_l"], instrucoes_status=res["status"],
+                upsert_periodico(c, r["issn_l"], instrucoes_status=legivel(res["status"]),
                                  instrucoes_url=" ".join(res["urls"]) or None,
                                  instrucoes_verificado_em=date.today().isoformat())
                 c.commit()
