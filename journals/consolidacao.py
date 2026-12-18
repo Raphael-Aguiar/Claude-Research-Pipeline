@@ -151,6 +151,8 @@ ASJC_GERAIS_SAUDE = {"2700", "2900", "3500", "3600"}
 NOMES_GERAIS_SAUDE = {
     "General Medicine", "General Nursing", "General Dentistry",
     "General Health Professions",
+    # nome que a API da Elsevier dá aos mesmos códigos 2700, 2900, 3500 e 3600
+    "Medicine (all)", "Nursing (all)", "Dentistry (all)", "Health Professions (all)",
 }
 
 _ORDEM_Q = {"Q1": 1, "Q2": 2, "Q3": 3, "Q4": 4}

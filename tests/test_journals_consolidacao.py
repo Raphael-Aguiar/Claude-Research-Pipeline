@@ -263,3 +263,8 @@ def test_interpretar_resposta_da_api():
     assert r["ano"] == 2025 and r["citescore"] == 2.5
     assert r["categorias"][0]["percentil"] == 44.0
     assert interpretar({"serial-metadata-response": {"entry": [{"error": "x"}]}}) is None
+
+
+def test_medicine_all_da_api_conta_como_saude(conn):
+    _cs(conn, "7777-7777", "Medicine (all)", 97)
+    assert avaliar(conn, ["7777-7777"])["veredito"] == "consolidado"
