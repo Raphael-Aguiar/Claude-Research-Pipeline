@@ -45,6 +45,7 @@ from .db import (categorias_para_issns, colecoes_scielo_para_issns,
                  percentis_oficiais_para_issns, qualis_para_issns,
                  scopus_ingerida, scopus_para_issns, upsert_periodico)
 
+FONTE_CITESCORE = "API Serial Title da Elsevier"  # prefixo da fonte em percentis_oficiais
 REGRAS_VERSAO = "Área 22, Documento de Área de 02/05/2025 e APCN de 19/06/2026"
 H5_CORTE = 25          # "índice H5 maior do que 25" (APCN da área, 19/06/2026)
 PERCENTIL_CORTE = 50   # "igual ou maior que o Percentil 50" (Documento de Área)
@@ -211,8 +212,15 @@ def avaliar(conn: sqlite3.Connection, issns: list[str]) -> dict:
     qualis = qualis_para_issns(conn, issns)
     estrato = qualis["estrato"] if qualis else None
 
+    # CiteScore oficial (API da Elsevier) vence o Scimago; sem ele vale a regra antiga.
+    of_cs = [o for o in oficiais if (o["fonte"] or "").startswith(FONTE_CITESCORE)]
+    tem_cs = bool(of_cs)
+    aprox = " Sem CiteScore oficial desta revista: vale a aproximação pelo Scimago."
+
     melhor = saude[0] if saude else None
-    if not categorias:
+    if tem_cs:
+        status_a = "oficial"
+    elif not categorias:
         status_a = "sem_dado"
     elif not saude:
         status_a = "sem_categoria_saude"
@@ -239,7 +247,7 @@ def avaliar(conn: sqlite3.Connection, issns: list[str]) -> dict:
         confianca = "alta" if melhor["quartil"] == "Q1" else "media"
         motivo = (
             f"{melhor['categoria']} no {melhor['quartil'][1]}º quartil do Scimago "
-            "(aproximação do percentil 50 ou mais na Scopus)."
+            "(aproximação do percentil 50 ou mais na Scopus)." + aprox
         )
         if sp is not None and h5 is not None and h5 > H5_CORTE:
             # as duas vias ao mesmo tempo: o 2º quartil deixa de ser dúvida
@@ -316,11 +324,21 @@ def avaliar(conn: sqlite3.Connection, issns: list[str]) -> dict:
     # --- Não consolidado -------------------------------------------------
     if veredito is None:
         veredito = "nao_consolidado"
-        if status_a == "nao_por_scimago":
+        if status_a == "oficial":
+            confianca = "alta"
+            if of_saude:
+                motivo = (
+                    f"CiteScore {of_saude[0]['ano']}: melhor percentil em categoria de "
+                    f"saúde {of_saude[0]['percentil']:g} ({of_saude[0]['categoria']}), "
+                    f"abaixo de {PERCENTIL_CORTE}"
+                )
+            else:
+                motivo = "CiteScore sem categoria de saúde e abaixo do percentil 50 nas demais"
+        elif status_a == "nao_por_scimago":
             confianca = "media"
             motivo = (
                 f"Categorias de saúde só até o {melhor['quartil'][1]}º quartil do "
-                f"Scimago ({melhor['categoria']})"
+                f"Scimago ({melhor['categoria']})" + aprox.rstrip(".")
             )
         elif scopus_status in ("fora", "inativa", "descontinuada"):
             confianca = "alta"
@@ -373,8 +391,8 @@ def aplicar(conn: sqlite3.Connection, issn_l: str, issns: list[str]) -> dict:
     """Avalia e grava o veredito de consolidação no periódico."""
     v = avaliar(conn, issns)
     fonte = (
-        f"{REGRAS_VERSAO}. Percentil: oficial quando registrado, senão quartil "
-        "SJR do Scimago; indexação e categorias: lista de fontes da Scopus; "
+        f"{REGRAS_VERSAO}. Percentil: CiteScore oficial (API da Elsevier) ou registrado à mão; "
+        "sem ele, quartil SJR do Scimago; indexação e categorias: lista de fontes da Scopus; "
         "via SciELO: articlemeta e h5 do Google Scholar Metrics"
     )
     upsert_periodico(

@@ -8,6 +8,8 @@ ao Healthchecks pelo atlas-ping; aviso só se falhar):
    e de SJR em data/journals/raw/ e os ingere (edição nova sai em junho).
 2. Renova os dados vencidos de cada revista (OpenAlex, DOAJ, MEDLINE),
    pelo cache: só toca o que passou do prazo (TTL em config.py).
+2b. CiteScore: percentil oficial por categoria de todas as revistas, pela API da
+   Elsevier (citescore.py); vence o quartil do Scimago no veredito.
 3. Reaplica as regras (vereditos, áreas de interesse, índice da checagem).
 
 Última linha: ROTINA-RADAR-QUALIS: ok ... (o inventário de automações
@@ -103,6 +105,10 @@ def rodar(conn: sqlite3.Connection, sem_rede: bool = False) -> dict:
                                   f"categoria, {s['gravados']} de SJR")
             break
         print(f"Scimago: {res['scimago']}")
+        from .citescore import buscar_todos
+        print("CiteScore oficial pela API da Elsevier (todas as revistas)...")
+        res["citescore"] = buscar_todos(conn)
+        print(f"CiteScore: {res['citescore']}")
         print("Renovando dados vencidos das revistas (só o que passou do prazo)...")
         from . import enrich
         enrich.PAUSA_ENTRE_CHAMADAS = 1.0   # em lote, 0,15 s dá erro 429 no OpenAlex

@@ -195,6 +195,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_ro.add_argument("--sem-rede", action="store_true", help="Só recalcular")
 
+    p_cs = sub.add_parser(
+        "buscar-citescore",
+        help="CiteScore e percentis por categoria pela API da Elsevier (chave em ~/.config/elsevier/api.env)",
+    )
+    p_cs.add_argument("--issn", action="append", default=[], help="só estes ISSN-L")
+
     p_fx = sub.add_parser("faxina", help="Correções de dados conhecidas (idempotente)")
     p_fx.add_argument("--ver", action="store_true", help="Só mostrar, sem gravar")
 
@@ -369,6 +375,17 @@ def _dispatch(args) -> int:
         jdb.init_db(conn)
         stats = ingerir_h5(conn, Path(args.csv))
         print(f"h5: {stats['gravados']} gravados de {stats['linhas']} linhas ({stats['sem_issn']} sem ISSN)")
+        return 0
+
+    if args.command == "buscar-citescore":
+        from .citescore import buscar_todos
+        from .consolidacao import recalcular_todos
+
+        conn = jdb.connect()
+        jdb.init_db(conn)
+        cont = buscar_todos(conn, args.issn or None)
+        print(f"CiteScore: {cont}")
+        print(f"Recalculado: {recalcular_todos(conn)}")
         return 0
 
     if args.command == "registrar-percentil":

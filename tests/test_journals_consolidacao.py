@@ -212,3 +212,54 @@ def test_duas_vias_juntas_dao_confianca_alta(conn):
     assert v["veredito_confianca"] == "alta"
     assert v["veredito_pendencias"] == []
 
+
+
+# --- CiteScore oficial (API da Elsevier, 18/12/2026) -------------------------
+
+def _cs(conn, issn, categoria, percentil, ano=2025):
+    conn.execute(
+        "INSERT OR REPLACE INTO percentis_oficiais (issn, base, categoria, percentil, ano, "
+        "fonte, verificado_em) VALUES (?,?,?,?,?,?,?)",
+        (issn, "scopus", categoria, percentil, ano,
+         f"API Serial Title da Elsevier, CiteScore {ano}", "2026-12-18"))
+    conn.commit()
+
+
+def test_citescore_abaixo_de_50_vence_q1_do_scimago(conn):
+    _cat(conn, "4444-4444", "Health Policy", "Q1")
+    _cs(conn, "4444-4444", "Health Policy", 42)
+    v = avaliar(conn, ["4444-4444"])
+    assert v["veredito"] == "nao_consolidado"
+    assert "CiteScore" in v["veredito_motivo"] and "42" in v["veredito_motivo"]
+
+
+def test_citescore_a_partir_de_50_consolida(conn):
+    _cat(conn, "5555-5555", "Health Policy", "Q3")
+    _cs(conn, "5555-5555", "Health Policy", 61)
+    v = avaliar(conn, ["5555-5555"])
+    assert v["veredito"] == "consolidado" and v["veredito_confianca"] == "alta"
+
+
+def test_sem_citescore_vale_scimago_marcado(conn):
+    _cat(conn, "6666-6666", "Epidemiology", "Q1")
+    v = avaliar(conn, ["6666-6666"])
+    assert v["veredito"] == "consolidado"
+    assert "Sem CiteScore oficial" in v["veredito_motivo"]
+
+
+def test_interpretar_resposta_da_api():
+    from tools.journals.citescore import interpretar
+    resp = {"serial-metadata-response": {"entry": [{
+        "dc:title": "X", "prism:issn": "1413-8123",
+        "subject-area": [{"@code": "2739", "$": "Public Health, Environmental and Occupational Health"}],
+        "citeScoreYearInfoList": {"citeScoreYearInfo": [
+            {"@year": "2026", "@status": "In-Progress", "citeScoreInformationList": [{"citeScoreInfo": [
+                {"docType": "all", "citeScore": "2.2", "citeScoreSubjectRank": [
+                    {"subjectCode": "2739", "rank": "444", "percentile": "42"}]}]}]},
+            {"@year": "2025", "@status": "Complete", "citeScoreInformationList": [{"citeScoreInfo": [
+                {"docType": "all", "citeScore": "2.5", "citeScoreSubjectRank": [
+                    {"subjectCode": "2739", "rank": "400", "percentile": "44"}]}]}]}]}}]}}
+    r = interpretar(resp)
+    assert r["ano"] == 2025 and r["citescore"] == 2.5
+    assert r["categorias"][0]["percentil"] == 44.0
+    assert interpretar({"serial-metadata-response": {"entry": [{"error": "x"}]}}) is None
